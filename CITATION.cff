@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the associated paper."
+title: "SpikeLog-v2: Coupled Normalization–Sparsification for Integer-Only Spiking Self-Attention in Log Anomaly Detection"
+authors:
+  - family-names: Bui
+    given-names: Thuan
+    orcid: "https://orcid.org/0009-0006-6708-9574"
+  - family-names: Vu
+    given-names: Tung
+    orcid: "https://orcid.org/0009-0001-7188-5972"
+  - family-names: Mai
+    given-names: Duc-Tho
+    orcid: "https://orcid.org/0000-0001-5593-3615"
+repository-code: "https://github.com/thuanbui1309/SpikeLog-v2"
+license: MIT
+preferred-citation:
+  type: article
+  title: "SpikeLog-v2: Coupled Normalization–Sparsification for Integer-Only Spiking Self-Attention in Log Anomaly Detection"
+  authors:
+    - family-names: Bui
+      given-names: Thuan
+    - family-names: Vu
+      given-names: Tung
+    - family-names: Mai
+      given-names: Duc-Tho
+  journal: "Neurocomputing"
+  year: 2026
+  notes: "Under review"
