@@ -182,15 +182,15 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ## Revision runs: additional seeds and depth
 
-The approved matrix is **4 datasets × 2 depths (N=2,4) × 2 seeds (2026,2027) = 16 new runs**.
+The approved matrix is **4 datasets × 3 depths (N=2,4,6) × 2 seeds (2026,2027) = 24 new runs**.
 Each depth prunes after every block; each dataset keeps the ratio in the table above.
 
 ```bash
-bash run.sh --revision --dry-run          # inspect all 16; no data download or training
+bash run.sh --revision --dry-run          # inspect all 24; no data download or training
 bash setup.sh bgl --smoke                 # first 200k real rows, separate processed directory
 bash run.sh --revision --dataset bgl --smoke
 
-# Full runs, one dataset at a time (four runs per command)
+# Full runs, one dataset at a time (six runs per command)
 bash setup.sh bgl
 bash run.sh --revision --dataset bgl
 # Repeat with spirit, thunderbird, then hdfs after checking free space.

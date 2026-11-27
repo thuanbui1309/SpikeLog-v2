@@ -8,7 +8,7 @@ from pathlib import Path
 from src.data.logadempirical import required_members
 from src.models.factory import create_model
 from src.utils.common import load_config, seed_everything
-from src.utils.revision import KEEP_RATIOS, configure_revision, revision_runs
+from src.utils.revision import DEPTHS, SEEDS, KEEP_RATIOS, configure_revision, revision_runs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,6 +23,8 @@ def configuration(dataset, depth=2, seed=2026, smoke=False):
 
 class RevisionTests(unittest.TestCase):
     def test_matrix_and_model_depth(self):
+        self.assertEqual(DEPTHS, (2, 4, 6))
+        self.assertEqual(SEEDS, (2026, 2027))
         identities = set()
         for dataset, ratio in KEEP_RATIOS.items():
             for _, depth, seed in revision_runs(dataset):
@@ -35,7 +37,7 @@ class RevisionTests(unittest.TestCase):
                 self.assertEqual(model.encoder.prune_after, set(range(1, depth + 1)))
                 self.assertNotIn('max_batches', cfg['training'])
                 self.assertNotIn('max_samples', cfg['detection'])
-        self.assertEqual(len(identities), 16)
+        self.assertEqual(len(identities), 24)
 
     def test_smoke_isolation_and_limits(self):
         for dataset in KEEP_RATIOS:
@@ -68,11 +70,11 @@ class RevisionTests(unittest.TestCase):
             self.assertTrue(all('embeddings' not in name for name in names))
         self.assertIn('HDFS/anomaly_label.csv', required_members('hdfs'))
 
-    def test_cli_dry_run_has_exactly_sixteen_runs(self):
+    def test_cli_dry_run_has_exactly_twenty_four_runs(self):
         result = subprocess.run([sys.executable, 'scripts/run_variant.py', '--revision', '--dry-run'],
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(result.stdout.strip().splitlines()), 16)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 24)
 
     def test_invalid_cli_fails(self):
         for args in [('unknown_variant',), ('--revision', '--dataset', 'unknown'),

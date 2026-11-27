@@ -2,11 +2,19 @@
 
 ## Scope
 
-Four datasets, N=2 and N=4, seeds 2026 and 2027: 16 new runs. Only additional seeds/depth
+Four datasets, N=2, N=4 and N=6, seeds 2026 and 2027: 24 new runs. Only additional seeds/depth
 and setup reliability are changed. No historical results or manuscript edits are included.
 The effective configuration starts from each dataset's existing s3 pruning sweep variant;
 variant overrides take precedence over dataset YAML, including the existing learning rate.
 The root seed now reaches training instead of being silently reset to 42.
+
+Seed identity: the historical base YAML says 1234, but the pre-fix direct-training code
+used `training.seed` with fallback 42; no variant supplied that override. This establishes
+code behavior, not the seed provenance of each saved historical checkpoint, which lacks
+an immutable run manifest. The two newly configured training seeds are 2026 and 2027.
+N=4 and N=6 each have only these two runs per dataset; do not count a historical N=2 run
+as a third seed of a deeper architecture. N=6 uses pruning after blocks 1 through 6 with
+the same dataset-specific keep ratios and training settings as the other depths.
 
 ## Commands
 
@@ -19,7 +27,7 @@ bash run.sh --revision --dataset bgl
 ```
 
 Repeat the last two commands for `spirit`, `thunderbird`, then `hdfs`. Omit `--dataset`
-only when intending to run the whole 16-run matrix. Use `--list --dataset bgl` to inspect
+only when intending to run the whole 24-run matrix. Use `--list --dataset bgl` to inspect
 registry status; revision output folders also contain effective configuration and logs.
 `--force` overwrites the selected run's artifacts. Do not use it for routine continuation.
 
@@ -37,7 +45,7 @@ on platform. Do not equate disk capacity with sufficient RAM for full pandas pre
 
 Run one dataset at a time. Before the next dataset, check `df -h .` and
 `du -sh .venv data results`. Scripts do not automatically delete earlier datasets.
-After all four runs for a dataset complete and results are backed up, its extracted source
+After all six runs for a dataset complete and results are backed up, its extracted source
 folder under `data/logadempirical/{BGL,Spirit,Thunderbird,HDFS}` and its intermediate
 `*.csv` / `sessions.pkl` under `data/processed/<dataset>` can be removed if space is needed.
 Keep the shared ZIP, FastText cache, train/test pickles, template JSON, event_vectors.npy,
@@ -91,6 +99,18 @@ and downloaded datasets are not part of the commit. Local `.venv` measured about
 source/cache/smoke data for BGL+HDFS about 5.6 GiB. These are observed partial-setup sizes,
 not a measured peak for full processing of all four datasets.
 
-NOT RUN: full 16-run campaign, full-size preprocessing, Spirit/Thunderbird training,
-energy measurements, server execution or remote push. Smoke does not establish N4
+NOT RUN: full 24-run campaign, full-size preprocessing, Spirit/Thunderbird training,
+energy measurements, server execution or remote push. Smoke does not establish N4/N6
 convergence or long-run gradient stability.
+
+### N=6 extension verification
+
+After extending the matrix to 24 runs, all 10 regression tests and the dry-run matrix
+check passed. Four additional real-data N=6 GPU smoke runs (BGL/HDFS ×2026/2027)
+completed, each with two epochs ×two batches. Gradient norms for all six blocks and
+64 prediction scores were finite; no loss/gradient NaN or Inf batches occurred. Prediction
+loaded each saved checkpoint. The two seeds produced distinct initial parameter hashes.
+The runner skipped all eight previously completed N2/N4 smoke runs; SHA-256 checks
+confirmed their 72 artifact files were unchanged. Targeted lint, shell syntax and diff
+checks passed. Evidence: `results/depth6-smoke-verification.json` and per-run artifacts.
+Full 24-run training and remote push remain NOT RUN.
