@@ -1,0 +1,610 @@
+{
+  "purpose": "Retained historical N2 seed42 results; combine with 64 fresh runs for the approved 84-result revision.",
+  "limitations": [
+    "Seed42 follows historical code behavior; original checkpoints lack immutable seed manifests.",
+    "Historical metrics are reused, not newly trained or a claim of bitwise training reproduction.",
+    "Original full artifacts remain in the local research backup; this tracked file preserves metrics and hashes outside results/."
+  ],
+  "runs": [
+    {
+      "dataset": "bgl",
+      "variant": "s1_spikelog_sdsa",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "layernorm",
+      "metrics": {
+        "precision": 0.9721212121212122,
+        "recall": 0.981640146878825,
+        "f1": 0.976857490864799,
+        "specificity": 0.99732868757259,
+        "threshold": 5.39816672837914,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 802,
+        "TN": 8587,
+        "FP": 23,
+        "FN": 15
+      },
+      "original_artifact_path": "results/bgl/s1_spikelog_sdsa",
+      "artifact_sha256": {
+        "detection_results.json": "1a55287c2ab4751414ddef515c9d18e7b009b88c963c47bc5a18b99adfa9015e",
+        "training_log.json": "dad99754a9d4650f601039b7f68783d4565b7268128b7c2c407d4368ab3b0e88",
+        "scores.npz": "497950de93329bc5827bd3a3c8f5f3d045187634c3262f19ba55fc6f3db159b0",
+        "best_model.pth": "d9b9aba0f4158660a67ec35d7822307c0336bceb82ffecf7dbad9c5bd93389a0"
+      }
+    },
+    {
+      "dataset": "bgl",
+      "variant": "s3_kr050",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.5,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9136253041362531,
+        "recall": 0.9192166462668299,
+        "f1": 0.9164124466137888,
+        "specificity": 0.991753774680604,
+        "threshold": 4.878233574742648,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 751,
+        "TN": 8539,
+        "FP": 71,
+        "FN": 66
+      },
+      "original_artifact_path": "results/bgl/s3_kr050",
+      "artifact_sha256": {
+        "detection_results.json": "3276652e7cb1a697cfe3a3dca28ec9fdd16def6422bb3448a326383ab482c89c",
+        "training_log.json": "6d3cee103498b0d417713339b50223ce4e0c87cfaebb3c1304b2e9c5f243e187",
+        "scores.npz": "b999a435dac3fd678078d3e6dd5f8a7f0ab6968d93396c1c23ce19f72aa6598d",
+        "best_model.pth": "602e675d51bd898eeee6bcb162241928bb92e03f7632ad191f461c88aa47f90a"
+      }
+    },
+    {
+      "dataset": "bgl",
+      "variant": "s3_kr060",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.6,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9587378640776699,
+        "recall": 0.966952264381885,
+        "f1": 0.9628275441803779,
+        "specificity": 0.9960511033681766,
+        "threshold": 2.5927640511162915,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 790,
+        "TN": 8576,
+        "FP": 34,
+        "FN": 27
+      },
+      "original_artifact_path": "results/bgl/s3_kr060",
+      "artifact_sha256": {
+        "detection_results.json": "94941a91203b3a71fa1a8fd3436356b22a1355433b0aebf722c929d25074b7db",
+        "training_log.json": "cb86e009edd959c2d1fe08e25b0fb46851ce0b86eee2b66506d248f4a7106a55",
+        "scores.npz": "fcd7a3ca566fa3cf542e241923f384ee703fb2f47c7649e970cde68542db542e",
+        "best_model.pth": "4f530c286657e0d9e3355f99e85f7a0bbc1038734bbff7fc33c9228986473bde"
+      }
+    },
+    {
+      "dataset": "bgl",
+      "variant": "s3_kr070",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.7,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.6939655172413793,
+        "recall": 0.98531211750306,
+        "f1": 0.8143651997976732,
+        "specificity": 0.9587688734030198,
+        "threshold": 5.53239732172022,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 805,
+        "TN": 8255,
+        "FP": 355,
+        "FN": 12
+      },
+      "original_artifact_path": "results/bgl/s3_kr070",
+      "artifact_sha256": {
+        "detection_results.json": "6db610613932967663d5991d86c61c9138f2739ec43a71d7ca8398237010edae",
+        "training_log.json": "99cb68a53856ceb35b0a725e96937019b1025ff3d683273870d563a1884d6720",
+        "scores.npz": "6e7b53f3551b52d7630d00b9c7f04bf213522262b778670c1d5ff398ae15cfec",
+        "best_model.pth": "38abe043bec17730226044f136016f7b5ae540e4177e32337c0f33910d798f2a"
+      }
+    },
+    {
+      "dataset": "bgl",
+      "variant": "s3_kr090",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.9,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.6928386540120793,
+        "recall": 0.9828641370869033,
+        "f1": 0.812753036437247,
+        "specificity": 0.9586527293844367,
+        "threshold": 4.006660686665445,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 803,
+        "TN": 8254,
+        "FP": 356,
+        "FN": 14
+      },
+      "original_artifact_path": "results/bgl/s3_kr090",
+      "artifact_sha256": {
+        "detection_results.json": "e5804783b57b23930d50d64a72724e5c7041f689ea0c5ca046fc00beb97c1814",
+        "training_log.json": "717ecc1533bd1245fc4eefe393a5cb7bc8ccf2e3b9bf1ad6deb72f8034e0d9c0",
+        "scores.npz": "eec4b56bf39056ae3ade94b975fe1cdf3f25583f6aedd2a3e018232c3d517d42",
+        "best_model.pth": "3914bf144e6f9ef9964e297952d3da016f5ec879219d98c1af45bc85746bba47"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s1_spikelog_sdsa",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "layernorm",
+      "metrics": {
+        "precision": 0.9174041297935103,
+        "recall": 0.8988439306358381,
+        "f1": 0.908029197080292,
+        "specificity": 0.9970996478143774,
+        "threshold": 2.1278434458689475,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 311,
+        "TN": 9626,
+        "FP": 28,
+        "FN": 35
+      },
+      "original_artifact_path": "results/spirit/s1_spikelog_sdsa",
+      "artifact_sha256": {
+        "detection_results.json": "f7f3a2080f3ab293df50ac2cf3fd0e420647caf96565b596eaa1c4e69b27d0ed",
+        "training_log.json": "9c80d3205108d9b530cd6252dfbf8c5efe6cc4c09e3dabefb630df675df1570a",
+        "scores.npz": "11503fbf9f5b70fe00e5f719b51c0df5d03c9596e82966521cb2717f35b56cc6",
+        "best_model.pth": "ef0da8d7408816313ebd887a27ddc33c92e9bf9e0e0b62df08864734eef939ce"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s3_kr050",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.5,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9128919860627178,
+        "recall": 0.7572254335260116,
+        "f1": 0.8278041074249605,
+        "specificity": 0.9974103998342656,
+        "threshold": 2.4679144950368297,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 262,
+        "TN": 9629,
+        "FP": 25,
+        "FN": 84
+      },
+      "original_artifact_path": "results/spirit/s3_kr050",
+      "artifact_sha256": {
+        "detection_results.json": "a7b556147075d29531c92f0e7a9d7433b0e43657f3d9cf7516b3efe4776963fe",
+        "training_log.json": "59727c44d0d7bd5105460ff5e0f12fa7c6606e53a4104ad42638a247baab8083",
+        "scores.npz": "264ae3325904e5f19af07c15027a2d7361b9ec2f200c912a7fd4b91ea0b7b478",
+        "best_model.pth": "949d84b4bab6dc47d8f09eccdf024b8eeed45448f1905ca764d30abd81c8ff00"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s3_kr060",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.6,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9851851851851852,
+        "recall": 0.38439306358381503,
+        "f1": 0.553014553014553,
+        "specificity": 0.9997928319867413,
+        "threshold": 4.700906270712464,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 133,
+        "TN": 9652,
+        "FP": 2,
+        "FN": 213
+      },
+      "original_artifact_path": "results/spirit/s3_kr060",
+      "artifact_sha256": {
+        "detection_results.json": "b8cfbd1108b0e8167aa091b6df950d2c74651b0464fe3373c4de3eea15c9347e",
+        "training_log.json": "4b7bb7c28306a6b63f43d6f1ba0cabb5bb7dd7a32bff799cbb1bbe169526d340",
+        "scores.npz": "c71fe6782d2da4ce455c20f881ee88f334f5d30d0527646a4e4c546d745571dd",
+        "best_model.pth": "020236c8393b7250055a9fc5c5a1660d7160f049da0ed56244c5dcc0ed713365"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s3_kr070",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.7,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.6653386454183267,
+        "recall": 0.48265895953757226,
+        "f1": 0.559463986599665,
+        "specificity": 0.9912989434431324,
+        "threshold": 2.032277853045631,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 167,
+        "TN": 9570,
+        "FP": 84,
+        "FN": 179
+      },
+      "original_artifact_path": "results/spirit/s3_kr070",
+      "artifact_sha256": {
+        "detection_results.json": "5ba4fe5b6ea5d6de8ff9a31d271768843ad37f6b8ccf5aaf4122f200d63ab3dc",
+        "training_log.json": "130226e93925438d2b16d557b1a42e7707126dc6570237f2901593944ba4f473",
+        "scores.npz": "89d711a67256ff04be4758ed0d345c953a4bf1429b55b762c5718a08b59640df",
+        "best_model.pth": "8abf7b49d2e25bda193bd126651e9d55b94f37c6653bc7ebc2963547354b392f"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s3_kr090",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.9,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.8158640226628895,
+        "recall": 0.8323699421965318,
+        "f1": 0.8240343347639485,
+        "specificity": 0.9932670395690906,
+        "threshold": 2.119400552768803,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 288,
+        "TN": 9589,
+        "FP": 65,
+        "FN": 58
+      },
+      "original_artifact_path": "results/spirit/s3_kr090",
+      "artifact_sha256": {
+        "detection_results.json": "da32859803ddf7542b007881ba078dc8ec48f6a55b90e5d3cab5bb62d2d72fcb",
+        "training_log.json": "11d3d70279e4a69a648a07febf0989bfbb3368d089ee0f02eb64276917765063",
+        "scores.npz": "3054d2390f7e670dccbaed4737aa526a6b0b33af5f96475e81ac8ca090483f7b",
+        "best_model.pth": "d8f677e34dc63f7c76a9a9f71a2fe878b979fb7a4dcfdb2e2f13bd01390f59fb"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s1_spikelog_sdsa",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "layernorm",
+      "metrics": {
+        "precision": 0.9615384615384616,
+        "recall": 0.9259259259259259,
+        "f1": 0.9433962264150944,
+        "specificity": 0.999949728534084,
+        "threshold": 4.946202412322538,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 25,
+        "TN": 19891,
+        "FP": 1,
+        "FN": 2
+      },
+      "original_artifact_path": "results/thunderbird/s1_spikelog_sdsa",
+      "artifact_sha256": {
+        "detection_results.json": "090d56de80ce445090a7de5c541940e768daa4ac5c649efb27bbcde4573cf678",
+        "training_log.json": "c2a14f45d83ecb935b3b4e64da30c16658236e6b0203fbc755e2a7c0f2ddef51",
+        "scores.npz": "9303949c3fe7e29751e91798e8cfc6b0987d672f52e347685a63c17123d1c976",
+        "best_model.pth": "d779b37cd4ad8c9334fc218975f2e05ad3d07b3919f0b16fb123f887c446490f"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s3_kr050",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.5,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "f1": 0.9411764705882353,
+        "specificity": 1.0,
+        "threshold": 5.714753570868142,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 24,
+        "TN": 19892,
+        "FP": 0,
+        "FN": 3
+      },
+      "original_artifact_path": "results/thunderbird/s3_kr050",
+      "artifact_sha256": {
+        "detection_results.json": "17ff55133a6b0c0763898441c34c4793ef2286a8880ebdb632024d460ab7baba",
+        "training_log.json": "0ff8eb0b8a2de7962261a30c6b306a0c66fe6df9c3d4c892b187397891a5ae46",
+        "scores.npz": "a1a14fcc627f41c917d4d6d7fe6802ab8f7c02b71261c4e36172ae22ece8b588",
+        "best_model.pth": "2a66a0cbf568dcd495078f35bbec327fd9e3e5fbaa0f421eae2e33fe586b3e7f"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s3_kr060",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.6,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 1.0,
+        "recall": 0.9259259259259259,
+        "f1": 0.9615384615384616,
+        "specificity": 1.0,
+        "threshold": 4.464368150461858,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 25,
+        "TN": 19892,
+        "FP": 0,
+        "FN": 2
+      },
+      "original_artifact_path": "results/thunderbird/s3_kr060",
+      "artifact_sha256": {
+        "detection_results.json": "c055b7246b9b7da69e0324f666a1b524bccca2affae8f1dbeb9c2d5e5758c09e",
+        "training_log.json": "ce606975987e4c8a984e85cbf644dcf95c4fc6b709baf80564a6d378ee139efc",
+        "scores.npz": "c7829a93b200c158e8302823943b39e4ecdf36b0ae31e32ae78f913ffcca530d",
+        "best_model.pth": "f27d8c90d384f29927d880ee43328fa9d584163da50f735b3d0bed09d801f273"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s3_kr070",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.7,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 1.0,
+        "recall": 0.7777777777777778,
+        "f1": 0.875,
+        "specificity": 1.0,
+        "threshold": 5.902870230938322,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 21,
+        "TN": 19892,
+        "FP": 0,
+        "FN": 6
+      },
+      "original_artifact_path": "results/thunderbird/s3_kr070",
+      "artifact_sha256": {
+        "detection_results.json": "e4cb64a5c1d0c2e17a670e6ab3b2cb9c2803d28b8732a7b68490866cf23c890e",
+        "training_log.json": "e65f17826cb24b4df1fa40a2aba8b7d4ae11c78641140f5928539706a316d5ea",
+        "scores.npz": "7dcf7bd9a7ab40090dd51e60e515189be082bae7c0dd3f39862c11c6cc47986b",
+        "best_model.pth": "f57401eea6b51a35adce1139a563fc0103b6ef3f37392bb5dab937c9f5649b36"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s3_kr090",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.9,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9629629629629629,
+        "recall": 0.9629629629629629,
+        "f1": 0.9629629629629629,
+        "specificity": 0.999949728534084,
+        "threshold": 4.776599689344665,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 26,
+        "TN": 19891,
+        "FP": 1,
+        "FN": 1
+      },
+      "original_artifact_path": "results/thunderbird/s3_kr090",
+      "artifact_sha256": {
+        "detection_results.json": "f90989c0a569a7cfc91d132cf4ecf9e1dd1065014ffd91d89ca5435648388967",
+        "training_log.json": "7f81cfc7feb68364faf72ee65698278acff9dc9f45fbd91eeab1d9f022656488",
+        "scores.npz": "f91058033c9d4a87bf3651fc1f89e299509ff06893b001b7b7c28b3fba79c517",
+        "best_model.pth": "a7ef5177ddf6d3cda95264ee8f201157186888cbfd52c55d105b2998abb0e91e"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s1_spikelog_sdsa",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "layernorm",
+      "metrics": {
+        "precision": 0.9641396665618119,
+        "recall": 0.9563182527301092,
+        "f1": 0.9602130325814536,
+        "specificity": 0.998832242401893,
+        "threshold": 6.139835062937521,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 3065,
+        "TN": 97509,
+        "FP": 114,
+        "FN": 140
+      },
+      "original_artifact_path": "results/hdfs/s1_spikelog_sdsa",
+      "artifact_sha256": {
+        "detection_results.json": "2fbabae9f2a319496172e73411b0f505e6327bd42004da00e3d0623c39819391",
+        "training_log.json": "bcb23ff0949d4dcb748aa019486af1784fc45495408acc55fb009dd81dfb1c2f",
+        "scores.npz": "0b01a5b93ff87e3ecf854017d89374969a9b3e2cc7edc7676ed05aa644742501",
+        "best_model.pth": "afa6378eb07679a1758f8e59b53b67b5a8802d61902655a757de04edc00f7e5d"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s3_kr050",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.5,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.881432545201669,
+        "recall": 0.7909516380655226,
+        "f1": 0.833744449925999,
+        "specificity": 0.9965069706933817,
+        "threshold": 2.0660527645043993,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 2535,
+        "TN": 97282,
+        "FP": 341,
+        "FN": 670
+      },
+      "original_artifact_path": "results/hdfs/s3_kr050",
+      "artifact_sha256": {
+        "detection_results.json": "193abac503cbcd64c9f3f75faa39128750b37ce6253de3bd1df16e2d719acbec",
+        "training_log.json": "5b5f623800c2200235715fd94a3a34101f6db8048bfff356be6017975b1b3e20",
+        "scores.npz": "2e1313d6383452203d6a4453790ec3249c7d1711a4d585f74ba2aa60da880f37",
+        "best_model.pth": "af67cd34124fc80f9cf9ddb3c148762267272a1906ab89525ae6d357e972d20b"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s3_kr060",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.6,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.8733719247467439,
+        "recall": 0.753198127925117,
+        "f1": 0.8088457027977886,
+        "specificity": 0.9964147793040574,
+        "threshold": 2.632806162738321,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 2414,
+        "TN": 97273,
+        "FP": 350,
+        "FN": 791
+      },
+      "original_artifact_path": "results/hdfs/s3_kr060",
+      "artifact_sha256": {
+        "detection_results.json": "43276dc53b3150f7f539bd0e296f1d57fa51355d7fbd60decb8420a1e2a4b852",
+        "training_log.json": "4ac54195c3b5a1e4b049592d2bb97ca2c19beb9064ef2840a141c0d11398928f",
+        "scores.npz": "84ca0aa92f33208f30ad6ae814936e1f5a718a47fd2015c6727b38ff0673158a",
+        "best_model.pth": "2fc1905989f19fddfd03398b38408082be08a5105d10f8a0be4352cb148847b6"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s3_kr070",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.7,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.9499270782693242,
+        "recall": 0.6096723868954759,
+        "f1": 0.742683390345876,
+        "specificity": 0.9989449207666227,
+        "threshold": 4.973718289154858,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 1954,
+        "TN": 97520,
+        "FP": 103,
+        "FN": 1251
+      },
+      "original_artifact_path": "results/hdfs/s3_kr070",
+      "artifact_sha256": {
+        "detection_results.json": "2c308c94ddf4610cd8758cd4fdf0bccc17de1f22a0bb02ce8075dc3cb04e00a2",
+        "training_log.json": "09aa807729cd806e3489d6142e19d45642655e44280c50657c746ebbf386104f",
+        "scores.npz": "0163fe28bffbd2b7422bfc0f57e122c14c1888486e5faf54d7b04e784ca93300",
+        "best_model.pth": "bbb02bede7b210a8f74db2ec09028300a90829b47ba4f918ded548cfedb60513"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s3_kr090",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": 0.9,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.8426610348468849,
+        "recall": 0.7469578783151326,
+        "f1": 0.7919285478001985,
+        "specificity": 0.9954211609968963,
+        "threshold": 2.0183912135248807,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 2394,
+        "TN": 97176,
+        "FP": 447,
+        "FN": 811
+      },
+      "original_artifact_path": "results/hdfs/s3_kr090",
+      "artifact_sha256": {
+        "detection_results.json": "967a5f65149ec5364cbe6f8fd3c945d2d64d0fe04c7efb4655f082c32915b4ba",
+        "training_log.json": "4ce62c256c0578e5640a7b263359d873ea71cf816e5bc650e567ef0943d33b72",
+        "scores.npz": "09698bdec9dc1096e9fd210965e83c0c707cc7948d9fe013f6e639e5607349a7",
+        "best_model.pth": "87fa44b2f8c94f8902f97f9768f5f072e33c093bbd1276efc7c1533e39ca58e8"
+      }
+    }
+  ]
+}

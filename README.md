@@ -182,57 +182,57 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ## Revision runs: RQ2, RQ6, additional seeds and depth
 
-The matrix is **180 runs**, 45 per dataset. Every configuration uses depths **2/4/6**
-and seeds **42/1234/2026**:
+The approved campaign trains **64 new runs, 16 per dataset**, at **batch 64**. Together
+with **20 retained historical N2/seed 42 results**, this provides 84 results:
 
-| Purpose | Configuration per dataset/depth/seed | Runs |
-|---------|--------------------------------------|------|
-| RQ6 | BSPN + pruning, keep ratios 0.50/0.60/0.70/0.90 | 144 |
-| RQ2 | LayerNorm SDSA without pruning (`s1_spikelog_sdsa`) | 36 |
+| Purpose | Configuration | Historical results | New training runs |
+|---------|---------------|--------------------|-------------------|
+| RQ1/RQ6 | N2, BSPN, ratios 0.50/0.60/0.70/0.90; add seeds1234/2026 | 16 | 32 |
+| RQ2 | N2, LayerNorm without pruning; add seeds1234/2026 | 4 | 8 |
+| Depth comment | N4/N6, BSPN at each dataset's preferred ratio; seeds 42/1234/2026 | 0 | 24 |
+| Total | Four datasets | 20 | 64 |
 
-All 180 runs use new `_bs128` IDs and batch size 128. Earlier batch-64 results remain
-untouched and do not count as completed runs in this new campaign.
-The preferred ratio in the dataset table controls ordering only. Pruned models prune after
-all blocks. RQ3 and the energy/mechanism-control studies are outside this extension.
-Except for batch size, source training settings are retained: BSPN up to 80 epochs/clip 1, LayerNorm
-up to 50 epochs/clip 5. These are method configurations, not a normalization-only control.
+Deep runs use BGL 0.60, Spirit 0.50, Thunderbird 0.90 and HDFS 0.50, pruning after every
+block. No deep ratio sweep or deep LayerNorm runs are scheduled. RQ3 and energy/control
+studies are outside this campaign. Source training settings remain: BSPN up to80epochs,
+clip1; LayerNorm up to50epochs, clip5; dataset patience unchanged.
+
+The retained metrics and original artifact hashes are tracked in
+[`reproduction/historical-seed42.json`](reproduction/historical-seed 42.json), outside
+`results/`. Deleting server outputs does not delete this snapshot. Historical full
+checkpoints/logs remain in the research backup; the snapshot does not recreate them.
+Seed42 is inferred from historical training code, not embedded checkpoint metadata.
+These are reused historical results, not newly trained replicas.
 
 ```bash
-bash run.sh --revision --dry-run          # inspect all 180; no data download or training
-bash setup.sh bgl --smoke                 # first 200k real rows, separate processed directory
-bash run.sh --revision --dataset bgl --smoke
+git pull --ff-only origin main
+bash run.sh --revision --dry-run  # exactly64 lines, or16 with --dataset bgl
+bash run.sh --revision            # sequential; all four datasets already prepared
 
-# Full runs, one dataset at a time (45 runs per command)
+# If data is not prepared, or storage requires one dataset at a time:
 bash setup.sh bgl
 bash run.sh --revision --dataset bgl
-# Repeat with spirit, thunderbird, then hdfs after checking free space.
+# Repeat with spirit, thunderbird, hdfs.
 ```
 
-Smoke runs use 2 epochs × at most 2 batches, batch size 8, at most 16 test samples and
-2 comparisons. They use `data/smoke/200000/<dataset>` and `smoke_rev_...` result IDs.
-The initial smoke still downloads the source ZIP and real FastText vectors. Smoke metrics
-are pipeline checks, not research results. Very short prefixes can lack one class;
-training rejects empty reference pools rather than manufacturing samples.
+Setup need not be repeated when processed data and embeddings are intact. Keep `data/`
+and `.venv/` when starting with an empty `results/`. New IDs end in `_bs64`, distinct
+from earlier unsuffixed batch 64 and `_bs128` runs. Running the same command again skips
+completed IDs and resumes incomplete runs from the last committed epoch; a partially
+completed epoch repeats. Checkpoints include optimizer, scheduler, RNG, model and history.
+Do not use `--force` for continuation or `--pending` for this revision campaign.
 
-Full results use `results/<dataset>/rev_n<depth>_seed<seed>_kr<ratio>_bs128/` for pruning and
-`results/<dataset>/rev_ln_n<depth>_seed<seed>_bs128/` for LayerNorm.
-Rerunning `bash run.sh --revision` skips every ID marked completed in the registry and
-resumes other direct-training runs from their last committed epoch. The checkpoint includes
-model, optimizer, scheduler, RNG, best weights and history. An interrupted epoch is repeated;
-completed training proceeds directly to prediction. Old partial runs without this new state
-restart at epoch 1. Keep the results registry and checkpoint files. Config/data mismatches
-fail explicitly. `--force` explicitly starts fresh and overwrites selected run artifacts.
-**Do not use `--pending` for this revision campaign:** it selects historical variants too.
+For bounded local pipeline checks, prepare `bash setup.sh bgl --smoke`, then run
+`bash run.sh --revision --dataset bgl --smoke`. Smoke uses separate data/results,
+batch 8, two epochs × two batches and up to 16 test samples. Its metrics are not research
+results. All 64 configurations are checked structurally; smoke does not prove convergence.
 
-Each new run records merged config, training seed, source/data hashes, package versions,
-initial-parameter hash, per-block gradient norms before clipping, nonfinite batch counts,
-epoch duration and peak allocated CUDA memory. Nonfinite batches fail revision runs.
-See [the revision runbook](docs/revision-runs.md) for storage and verification details.
-
-The existing split, MSE objective, batch padding, training-loss checkpoint selection and
-**test-label threshold optimization** are retained. There is no held-out validation set
-in this protocol. The new runs do not resolve that evaluation limitation. Each depth has three configured
-training seeds; historical runs are not counted toward these three. No new energy measurement is enabled.
+Each new run saves effective configuration, source/data hashes, seed, package/GPU details,
+per-block gradient statistics and checkpoint state. Legacy split, MSE, padding, training-loss
+checkpoint selection and test-label threshold optimization are retained. Historical results
+and new runs must be identified separately when reporting mean and sample standard deviation
+across the three seeds. The historical reproduction probe is optional diagnosis, not a
+prerequisite to this campaign. See [the runbook](docs/revision-runs.md).
 
 ---
 

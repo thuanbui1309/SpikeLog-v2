@@ -264,7 +264,7 @@ def main():
     parser.add_argument("--list", action="store_true", help="Show all variant/dataset status")
     parser.add_argument("--pending", action="store_true", help="Run all pending variants")
     parser.add_argument("--lava", action="store_true", help="Run Lava energy profiling")
-    parser.add_argument("--revision", action="store_true", help="Only the 180 RQ2/RQ6 seed/depth/ratio runs")
+    parser.add_argument("--revision", action="store_true", help="Only the 64 new batch64 runs; reuse 20 historical seed42 results")
     parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines, 2 epochs x 2 batches, 16 predictions")
     parser.add_argument("--dry-run", action="store_true", help="Print revision matrix without preparing data or training")
     args = parser.parse_args()
@@ -285,6 +285,12 @@ def main():
         datasets = all_datasets
 
     if args.revision:
+        if not args.dry_run and not args.smoke:
+            historical = PROJECT_ROOT / "reproduction/historical-seed42.json"
+            if not historical.is_file():
+                raise FileNotFoundError(f"Missing retained historical metrics: {historical}")
+            count = sum(len(revision_runs(ds)) for ds in datasets)
+            print(f"[revision] {count} new batch64 runs; {5 * len(datasets)} historical seed42 results retained in {historical}")
         for ds_name, ds_path in datasets.items():
             for source, depth, seed in revision_runs(ds_name):
                 run_variant(source, ds_name, ds_path, force=args.force,

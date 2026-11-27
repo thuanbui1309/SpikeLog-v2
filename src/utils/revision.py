@@ -1,22 +1,27 @@
-"""RQ2/RQ6 seed/depth matrix; batch-128 IDs leave historical results untouched."""
+"""64 new batch-64 runs supplement 20 retained historical seed-42 results."""
 
 from copy import deepcopy
 
 KEEP_RATIOS = {"bgl": 0.60, "spirit": 0.50, "thunderbird": 0.90, "hdfs": 0.50}
 SEEDS = (42, 1234, 2026)
+ADDITIONAL_SEEDS = (1234, 2026)
 DEPTHS = (2, 4, 6)
-REVISION_BATCH_SIZE = 128
+REVISION_BATCH_SIZE = 64
 SWEEP_RATIOS = (0.50, 0.60, 0.70, 0.90)
 SMOKE_LINES = 200_000
 
 
 def revision_runs(dataset):
-    # Evaluate the previously preferred ratio first; every run now has a batch-128 ID.
+    # N2: reuse historical seed42; add two seeds for four ratios and LayerNorm.
     preferred = KEEP_RATIOS[dataset]
     ratios = (preferred, *(ratio for ratio in SWEEP_RATIOS if ratio != preferred))
     sources = [f"s3_kr{round(ratio * 100):03d}" for ratio in ratios]
     sources.append("s1_spikelog_sdsa")
-    return [(source, depth, seed) for source in sources for depth in DEPTHS for seed in SEEDS]
+    runs = [(source, 2, seed) for source in sources for seed in ADDITIONAL_SEEDS]
+    # N4/N6: all three seeds, only the predeclared per-dataset pruning ratio.
+    depth_source = f"s3_kr{round(preferred * 100):03d}"
+    runs.extend((depth_source, depth, seed) for depth in (4, 6) for seed in SEEDS)
+    return runs
 
 
 def configure_revision(config, depth, seed, smoke=False):

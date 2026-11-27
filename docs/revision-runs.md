@@ -1,226 +1,118 @@
-# Revision campaign runbook
+# Revision campaign: 64 new runs + 20 historical results
 
-## Scope
+## Approved scope
 
-Four datasets × three depths (2/4/6) × three seeds (42/1234/2026), with five
-configurations per combination: **180 runs, 45 per dataset**.
+Four datasets, batch 64, training seeds 42/1234/2026. Each dataset has 16 new runs:
 
-| Research question | Configuration | New batch-128 runs |
-|-------------------|---------------|--------------------|
-| RQ6 | BSPN + pruning at ratios 0.50/0.60/0.70/0.90 | 144 |
-| RQ2 | LayerNorm SDSA without pruning | 36 |
-| Total | | 180 |
+| Research purpose | Configuration | Reused seed 42 | New runs |
+|------------------|---------------|---------------|----------|
+| RQ1/RQ6 | N2 BSPN, ratios 0.50/0.60/0.70/0.90; add 1234/2026 | 16 | 32 |
+| RQ2 | N2 LayerNorm without pruning; add 1234/2026 | 4 | 8 |
+| Depth comment | N4/N6 BSPN, preferred ratio, all three seeds | 0 | 24 |
+| Total across four datasets | | 20 | 64 |
 
-All runs use batch 128 and new IDs ending in `_bs128`. Previous batch-64 results remain
-untouched; the nine completed BGL runs do not count toward the new campaign. Initially
-180 new runs remain. Subsequent invocations discover completed batch-128 IDs from the
-registry, never from a hardcoded dataset or count. Pruned IDs are
-`rev_n<depth>_seed<seed>_kr<ratio>_bs128`; LayerNorm IDs are
-`rev_ln_n<depth>_seed<seed>_bs128`.
-RQ3, training-energy evaluation and pruning-mechanism controls are unchanged/deferred.
-The effective configuration starts from existing s3 sweep variants or s1 LayerNorm;
-variant overrides take precedence over dataset YAML, including the existing learning rate.
-Batch size changes from 64 to 128 for all full revision runs. BSPN retains max_epoch=80 and grad_clip=1; LayerNorm retains
-max_epoch=50 and grad_clip=5. Dataset-specific patience is retained. These settings do not
-constitute an otherwise matched normalization-only ablation. The root seed reaches training.
+Preferred deep ratios: BGL 0.60, Spirit 0.50, Thunderbird 0.90, HDFS 0.50. Pruning is applied
+after every block. RQ1 headline results are a subset of RQ6; they add no training runs.
+RQ3, energy/overhead and pruning-mechanism controls remain unchanged/deferred. There is
+no deeper LayerNorm control, so these runs alone do not establish causal superiority of
+BSPN gradient stability over LayerNorm at depth 4/6.
 
-Seed identity: the historical base YAML says 1234, but the pre-fix direct-training code
-used `training.seed` with fallback 42; no variant supplied that override. This establishes
-code behavior, not the seed provenance of each saved historical checkpoint, which lacks
-an immutable run manifest. The configured training seeds are 42, 1234 and 2026.
-Each depth has three revision runs per dataset; historical runs are not counted toward
-these three, even if they might have used the same numerical seed. N=6 uses pruning after blocks 1 through 6 at
-each of the four keep ratios, with the same source training settings as the other depths.
+Each run starts from its original s3 pruning YAML or s1 LayerNorm YAML. Variant settings
+still override dataset settings. BSPN max_epoch 80 / clip 1 and LayerNorm max_epoch 50 / clip 5
+are retained, along with LR, optimizer and dataset patience. Batch 64 is restored.
+These method configurations are not a normalization-only ablation.
 
-## Commands
+## Start fresh on the server
 
 ```bash
+git pull --ff-only origin main
 bash run.sh --revision --dry-run
-bash setup.sh bgl --smoke
-bash run.sh --revision --dataset bgl --smoke
-bash setup.sh bgl
-bash run.sh --revision --dataset bgl
-```
-
-Repeat the last two commands for `spirit`, `thunderbird`, then `hdfs`. Omit `--dataset`
-only when intending to run the whole 180-run matrix. Use `--list --dataset bgl` to inspect
-registry status; revision output folders also contain effective configuration and logs.
-`--force` overwrites the selected run's artifacts. Do not use it for routine continuation.
-
-## Continue after interruption
-
-On an existing server checkout, after pulling the update, use the same command:
-
-```bash
-git pull origin main
 bash run.sh --revision
 ```
 
-Setup does not need to be repeated if the processed data and embeddings are intact.
-The runner is sequential. For every ID, regardless of dataset or its position in the matrix:
+The preview prints exactly 64 full-run lines. `--dataset bgl` restricts both preview and
+execution to 16 runs; the same applies to the other three datasets. Execution is sequential.
+Use a persistent terminal session such as tmux when disconnecting SSH.
 
-- Registry status `completed`: skip training and prediction.
-- Incomplete run with `last_training_state.pt`: restore the last committed epoch, model,
-  optimizer, scheduler, best model, history and Python/NumPy/PyTorch RNG state.
-- Interrupted mid-epoch: repeat that epoch, preserving earlier completed epochs.
-- Training checkpoint marked complete but prediction/registry completion interrupted:
-  reuse training and rerun prediction.
-- Legacy partial run with only `best_model.pth`: explicitly restart training; optimizer/RNG
-  state from past executions cannot be reconstructed. Completed matching IDs still skip; old batch-64 IDs are separate from the new matrix.
-- Incompatible config/data or corrupt checkpoint: fail explicitly rather than silently resume.
+If setup previously completed and `data/` and `.venv/` remain intact, setup is unnecessary.
+For missing data, run `bash setup.sh <dataset>` before that dataset's revision command.
+The wrappers use uv and the locked environment; the pip fallback does not provide the
+same lockfile guarantee.
 
-Checkpoint, registry and training-history replacements use temporary files on the same
-filesystem and atomic replacement. Best weights and history are restored from the committed
-checkpoint if an interruption left their standalone files ahead. A stop during the first
-uncommitted epoch has no completed training progress to restore. This is epoch-level resume,
-not batch-level resume, and assumes intact local files and the same runtime/hardware for
-reproducibility. Do not launch concurrent runners against the same results directory.
+The user-approved fresh start may remove old **server** `results/`. New results are
+created automatically. Scripts do not delete results or data themselves. The 20 retained
+historical metrics and artifact hashes are tracked outside results in
+`reproduction/historical-seed42.json`; pulling the updated repository provides them on
+an empty server output tree. This snapshot contains metrics, not all historical weights
+or logs. Full original artifacts remain in the research backup. The separately bundled
+BGL checkpoint is available for optional diagnostics.
 
-Keep `results/<dataset>/registry.json`, each run's `last_training_state.pt`, best weights,
-manifest/config and data files. Full checkpoints include optimizer and both current/best
-weights, so budget additional disk space beyond prediction-only artifacts. `--force` ignores
-completion/resume state and restarts selected runs; it is not the continuation command.
+Historical seed 42 is inferred from the pre-fix code's `training.seed` fallback 42; the
+original root YAML 1234 did not set this field. Original checkpoints do not embed a seed
+manifest. Preserve this provenance limitation; reused historical metrics are not newly
+trained or bitwise-reproduced runs. Report all three seeds with mean and sample standard
+deviation, identifying the historical contribution.
 
-## Storage on a 40 GB server
+## IDs, skipping and interruption
 
-Setup uses `uv sync --locked --no-cache` to avoid retaining a second package-download cache.
-Python 3.12 is selected by `.python-version`. The pip fallback is not lockfile-reproducible;
-use uv for the revision campaign. The raw Loghub archives are not required.
+New pruned IDs: `rev_n<depth>_seed<seed>_kr<ratio>_bs64`.
+New LayerNorm IDs: `rev_ln_n2_seed<seed>_bs64`.
+Old unsuffixed and `_bs128` outputs are separate and never count as these new 64 runs.
+No N2/seed 42 training jobs are generated, even with an empty registry; they are covered
+by the historical snapshot. This is matrix design, not a hardcoded completed-run count.
 
-The shared parsed archive is 0.625 GiB. Only requested source CSVs are extracted; all four
-structured CSVs together are approximately 8 GB before processed copies. Full setup may
-retain source CSVs, processed CSVs and session intermediates simultaneously. FastText is
-about 1 GB on disk and requires additional RAM when loaded. Runtime package size depends
-on platform. Do not equate disk capacity with sufficient RAM for full pandas preprocessing.
-
-Run one dataset at a time. Before the next dataset, check `df -h .` and
-`du -sh .venv data results`. Scripts do not automatically delete earlier datasets.
-After all 45 runs for a dataset complete and results are backed up, its extracted source
-folder under `data/logadempirical/{BGL,Spirit,Thunderbird,HDFS}` and its intermediate
-`*.csv` / `sessions.pkl` under `data/processed/<dataset>` can be removed if space is needed.
-Keep the shared ZIP, FastText cache, train/test pickles, template JSON, event_vectors.npy,
-and all results. Never remove unrelated data or the results registry. Re-extraction from
-the verified ZIP is available if source CSVs are needed again.
-
-## Evidence and interpretation
-
-Each run includes `manifest.json`, `effective_config.yaml`, `training_log.json`,
-`best_model.pth`, `scores.npz`, detection metrics/charts and `run.log`. Manifest hashes
-identify the processed train/test data and embeddings actually used. Source hashing
-includes Python scripts, YAML configs and uv.lock, so uncommitted source changes remain
-visible independently of Git HEAD. GPU timing/memory are operational diagnostics, not
-energy measurements.
-
-Standard smoke retains batch size 8. Smoke is 200,000 source rows, 2 epochs × at most 2 training batches and at most 16 test
-samples, with real FastText embeddings. It has separate data and result IDs and cannot
-mark full runs completed. It verifies execution and finite gradients only, not convergence,
-statistical sufficiency or full-dataset memory consumption. An empty class fails explicitly.
-
-The legacy protocol still chooses thresholds using test labels and checkpoints using
-training loss. No validation holdout was introduced. Treat results accordingly; do not
-present smoke F1 or the historical run as a newly verified independent seed.
-
-## Local verification of the earlier 2026/2027 matrix
-
-Verified locally on 2026-11-27 with Python 3.12.10, PyTorch 2.3.1+cu121 and an
-NVIDIA GeForce RTX 4060 Laptop GPU:
-
-- PASS: locked environment install, actual setup with checksum-verified LogADEmpirical ZIP
-  and real FastText download. An interrupted ZIP download was recovered on retry.
-- PASS: required archive members/CSV headers for all four datasets; only BGL and HDFS
-  were extracted locally. No raw Loghub archives were downloaded.
-- PASS: BGL and HDFS first-200k-line preprocessing and embedding generation, covering
-  chronological windows and block-ID grouping with separate HDFS labels.
-- PASS: eight GPU smoke runs (two datasets × two depths × two seeds), two epochs and
-  two optimizer steps per epoch: 32 optimizer steps total. All block gradient norms and
-  128 prediction scores were finite; no loss/gradient NaN or Inf batches occurred.
-- PASS: checkpoint reload through prediction, separate initial parameter hashes for the
-  two seeds, complete effective-config/manifests, and smoke/full result isolation.
-- PASS: repeated BGL setup reused its data/embedding cache; repeated runner skipped all
-  four completed smoke IDs. No full revision ID was marked completed.
-- PASS: 10 regression tests, shell/Python syntax, targeted Ruff checks (E9/F63/F7/F82),
-  wheel build including new data modules, diff whitespace check and source review.
-- PASS: SHA-256 checks against the earlier audit confirmed 364 historical result files
-  were unchanged (registries received the new smoke entries).
-
-Runtime artifacts are git-ignored under `results/{bgl,hdfs}/smoke_rev_*/`; the local
-machine-readable verification is `results/revision-smoke-verification.json`. These outputs
-and downloaded datasets are not part of the commit. Local `.venv` measured about 4.9 GiB;
-source/cache/smoke data for BGL+HDFS about 5.6 GiB. These are observed partial-setup sizes,
-not a measured peak for full processing of all four datasets.
-
-NOT RUN: full 24-run campaign, full-size preprocessing, Spirit/Thunderbird training,
-energy measurements, server execution or remote push. Smoke does not establish N4/N6
-convergence or long-run gradient stability.
-
-### N=6 extension verification
-
-After extending the matrix to 24 runs, all 10 regression tests and the dry-run matrix
-check passed. Four additional real-data N=6 GPU smoke runs (BGL/HDFS ×2026/2027)
-completed, each with two epochs ×two batches. Gradient norms for all six blocks and
-64 prediction scores were finite; no loss/gradient NaN or Inf batches occurred. Prediction
-loaded each saved checkpoint. The two seeds produced distinct initial parameter hashes.
-The runner skipped all eight previously completed N2/N4 smoke runs; SHA-256 checks
-confirmed their 72 artifact files were unchanged. Targeted lint, shell syntax and diff
-checks passed. Evidence: `results/depth6-smoke-verification.json` and per-run artifacts.
-Full 24-run training and remote push remain NOT RUN.
-
-### Three-seed matrix update
-
-The earlier 36-run matrix replaced seeds 2026/2027 with 42/1234/2026: 36 runs total,
-nine per dataset. Seed 2026 keeps its existing run IDs; seed 2027 is no longer
-scheduled. Completed matching revision IDs are skipped; historical variant IDs
-are separate. The smoke evidence above covers the earlier seed set and is not
-training evidence for seeds 42/1234. Full training of the new matrix is NOT RUN.
-
-Verification: all 10 regression tests, targeted Ruff checks (E9/F63/F7/F82),
-36-run CLI matrix test, nine-run BGL wrapper dry-run, diff checks and source review
-PASS. Initialization is repeatable for each configured seed and distinct across
-the three seeds. These checks do not constitute new full training or GPU smoke runs.
-
-### RQ2/RQ6 batch-128 expansion and resume verification
-
-The full campaign now uses 180 new `_bs128` IDs. The previous 36 configurations have
-counterparts differing only in batch size and ID/name; none of their IDs are reused.
-Historical variant YAML files and research artifacts are preserved.
-
-Verified locally on 2026-11-27:
-
-- PASS: 17 regression tests, including all 180 configurations/model depths/IDs, general
-  completed-run skipping, and smoke isolation. Tiny CPU fixture integration tests with
-  workers 0 and 2 reproduce continuous training after interruption, including model,
-  optimizer, scheduler, RNG and semantic history. They also check completed-training skip,
-  forced restart, early stopping, config/data mismatch, corrupt state and atomic rollback.
-- PASS: two real BGL GPU smoke runs at **batch 128**, N=6, seed 42: LayerNorm without
-  pruning and BSPN with ratio 0.70. Each used the first 200k source rows, two epochs,
-  two optimizer steps per epoch and 16 predictions. No nonfinite loss/gradient batches
-  or scores occurred. LayerNorm was interrupted after epoch 1 and resumed at epoch 2;
-  both completed checkpoints skipped further training before prediction.
-- Peak allocated CUDA memory in those bounded batch-128 runs: approximately 2.72 GiB
-  (LayerNorm) and 3.32 GiB (BSPN). This is not a full-dataset/server memory guarantee.
-- PASS: earlier batch-8 BGL smoke exercised the actual runner's interrupt/resume and
-  registry skip for both families. Those smoke IDs remain separate from full runs.
-- PASS: all 474 pre-existing non-registry result files retain their SHA-256 hashes.
-  Registries only gain local smoke entries; no full revision ID was marked completed.
-- PASS: targeted Ruff (E9/F63/F7/F82), shell syntax, wrapper's 180-run dry-run,
-  diff whitespace checks and read-only source review of resume behavior.
-
-Batch-128 smoke evidence is local and ignored by Git:
-`results/revision-rq26-batch128-verification.json` and
-`results/bgl/smoke_batch128_rev_*_bs128/`. Smoke metrics are not research results.
-Full 180-run training, full-data memory testing, Spirit/Thunderbird batch-128 training,
-GPU bitwise resume equivalence and server execution remain NOT RUN locally.
-
-## Historical reproduction gate
-
-Before restarting the revision campaign, run the isolated BGL historical probe:
+Rerun the same command after an interruption:
 
 ```bash
-bash run.sh --reproduce-legacy --dry-run
-bash run.sh --reproduce-legacy
+bash run.sh --revision
 ```
 
-See [the reproduction protocol](../reproduction/README.md) for the frozen March
-source, effective seed 42, batch 64, attempt isolation and historical comparison.
-This command is separate from `--revision`. The proposed reduced 84-run campaign
-is not yet implemented; the existing revision flag still selects 180 batch128 runs.
+- Completed registry ID: skip training and prediction.
+- Incomplete run with `last_training_state.pt`: restore model, optimizer, scheduler,
+  RNG, best weights and history from the last committed epoch.
+- Interrupted mid-epoch: repeat that epoch; retain earlier completed epochs.
+- Training complete but prediction incomplete: continue to prediction.
+- Partial weights without full training state: restart that run from epoch 1 explicitly.
+- Incompatible config/data or corrupt training state: fail instead of silently resuming.
+
+Keep registry, checkpoint, manifests, effective config and data after the fresh start.
+Removing results later removes resume progress. Use `--force` only for an intentional
+restart; it overwrites selected outputs. Do not use `--pending`, which also selects old
+historical variants. Run only one process against a given results directory.
+
+## Storage and evidence
+
+The parsed source ZIP is about 0.625 GiB; all four source CSVs together are approximately 8 GB.
+Preprocessing may retain CSV copies/intermediates in addition to train/test pickles.
+FastText is about 1 GB on disk. Check `df -h .` and `du -sh .venv data results` on a 40 GB server.
+When needed, process one dataset at a time and back up results before removing processed
+CSV/session intermediates. Keep train/test pickles, template JSON, event_vectors.npy,
+shared archive and FastText cache. Raw Loghub downloads are unnecessary.
+
+New outputs include manifest/config, training_log.json, best_model.pth, full resume state,
+scores.npz, detection metrics/charts and run.log. Gradient norms, nonfinite batches, epoch
+time and peak CUDA memory are diagnostics; they are not energy measurements. The legacy
+protocol still selects checkpoints by training loss and thresholds using test labels.
+
+## Verification and optional diagnostics
+
+Smoke command: `bash run.sh --revision --dataset bgl --smoke` after
+`bash setup.sh bgl --smoke`. It uses separate first 200k-line data, two epochs × two batches,
+batch 8, two references and up to 16 test samples. It tests execution, not convergence or
+full-data capacity. Full training on the 64-run campaign remains server work.
+
+Local verification: all 24 regression tests PASS; all 16 BGL smoke jobs completed with
+finite losses, per-block gradients and scores; a second invocation skipped all 16.
+All 80 hashes for the 20 retained historical artifact sets remain unchanged. Other
+datasets were checked structurally, not newly smoke-trained in this update.
+
+The older matrix was 180 batch 128 runs. That selection is superseded. Its earlier smoke
+checks are historical evidence only. Current tests verify 64 unique new jobs, absence of
+N2/seed 42 retraining, exact RQ/depth coverage, 20 retained metrics, skip/resume behavior and
+smoke isolation. See the project action log for prior verification history.
+
+The [historical reproduction probe](../reproduction/README.md) is optional diagnosis,
+not a gate before retraining. Original BGL checkpoint inference was locally verified to
+match saved historical metrics and all 9,427 predictions on server-identical input files.
+Training from scratch did not reproduce the historical trajectory. The approved campaign
+reuses the original seed 42 results rather than retraining them to force numerical agreement.
