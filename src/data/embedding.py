@@ -106,7 +106,7 @@ def _load_pretrained_vectors(data_cfg, project_root):
             print(f"[Embed] Warning: pretrained_vectors path not found: {full_path}")
 
     print(f"[Embed] Loading pretrained FastText vectors ({_DEFAULT_PRETRAINED})...")
-    print(f"[Embed] First run will download ~600MB. Cached in ~/gensim-data/")
+    print(f"[Embed] First run will download ~1GB. Cached in GENSIM_DATA_DIR (default ~/gensim-data/)")
     import gensim.downloader as api
     return api.load(_DEFAULT_PRETRAINED)
 

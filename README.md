@@ -139,12 +139,12 @@ Configuration is composed by merging `base.yaml` + `datasets/<name>.yaml` + `var
 
 ## Installation
 
-Requires **Python ≥ 3.10**. The project uses [uv](https://github.com/astral-sh/uv) with a committed
+Requires **Python ≥ 3.10**; `.python-version` selects Python 3.12 for the locked environment. The project uses [uv](https://github.com/astral-sh/uv) with a committed
 `uv.lock` for fully reproducible environments; `pip` is supported as a fallback.
 
 ```bash
 # uv (recommended — reproducible from uv.lock)
-uv sync                     # core dependencies into ./.venv
+uv sync --locked --no-cache # core dependencies into ./.venv
 uv sync --extra lava        # + optional Lava energy-profiling extras
 
 # pip fallback
@@ -160,21 +160,62 @@ manual environment activation is needed.
 
 ## Datasets
 
-Four public benchmarks are used. `setup.sh` downloads the raw logs automatically (Zenodo record
-`3227177`, `.tar.gz`) and parses them locally with Drain:
+Four public benchmarks use the parsed CSVs from [LogADEmpirical, Zenodo record 8115559](https://zenodo.org/records/8115559).
+`setup.sh` downloads `preprocessed.zip` (671,284,710 bytes), verifies its published MD5
+`0473f28dc5e87a8699771be47b128191`, and extracts only the selected dataset's structured CSV,
+templates and (for HDFS) labels. The archive is shared across datasets. The configured
+LogADEmpirical route does not download raw Loghub archives or run Drain.
 
-| Dataset     | Grouping       | Sampled size | Source archive                                            |
-|-------------|----------------|--------------|-----------------------------------------------------------|
-| HDFS        | `block_id`     | 10M logs     | `zenodo.org/records/3227177/files/HDFS_1.tar.gz`          |
-| BGL         | fixed window   | 4.7M logs    | `zenodo.org/records/3227177/files/BGL.tar.gz`             |
-| Thunderbird | fixed window   | 10M sampled  | `zenodo.org/records/3227177/files/Thunderbird.tar.gz`     |
-| Spirit      | fixed window   | 5M sampled   | `zenodo.org/records/3227177/files/Spirit.tar.gz`          |
+| Dataset | Grouping | Input size | Keep ratio for revision |
+|---------|----------|------------|-------------------------|
+| BGL | fixed window, 100 events | full parsed BGL, about 4.7M logs | 0.60 |
+| Spirit | fixed window, 100 events | first 5M logs | 0.50 |
+| Thunderbird | fixed window, 100 events | first 10M logs | 0.90 |
+| HDFS | block ID, last 20 events | first 10M logs | 0.50 |
 
-> **First-run note:** log-template embeddings are built from pretrained **FastText** 300-d word
-> vectors weighted by token-level TF-IDF. If no local vectors are configured, the first `setup.sh`
-> automatically downloads `fasttext-wiki-news-subwords-300` (~1 GB) via `gensim` and caches it under
-> `~/gensim-data/`. Downloaded datasets and generated artifacts live under `data/` and `results/`,
-> both git-ignored.
+FastText 300-d vectors are downloaded once (~1 GB), then used with the existing template
+TF-IDF embedding code. The shell wrappers cache them under `data/gensim`; set
+`GENSIM_DATA_DIR` to use another location. Direct Python calls use gensim's default cache
+unless that variable is set. Datasets and outputs are git-ignored.
+
+---
+
+## Revision runs: additional seeds and depth
+
+The approved matrix is **4 datasets × 2 depths (N=2,4) × 2 seeds (2026,2027) = 16 new runs**.
+Each depth prunes after every block; each dataset keeps the ratio in the table above.
+
+```bash
+bash run.sh --revision --dry-run          # inspect all 16; no data download or training
+bash setup.sh bgl --smoke                 # first 200k real rows, separate processed directory
+bash run.sh --revision --dataset bgl --smoke
+
+# Full runs, one dataset at a time (four runs per command)
+bash setup.sh bgl
+bash run.sh --revision --dataset bgl
+# Repeat with spirit, thunderbird, then hdfs after checking free space.
+```
+
+Smoke runs use 2 epochs × at most 2 batches, batch size 8, at most 16 test samples and
+2 comparisons. They use `data/smoke/200000/<dataset>` and `smoke_rev_...` result IDs.
+The initial smoke still downloads the source ZIP and real FastText vectors. Smoke metrics
+are pipeline checks, not research results. Very short prefixes can lack one class;
+training rejects empty reference pools rather than manufacturing samples.
+
+Full results use `results/<dataset>/rev_n<depth>_seed<seed>_kr<ratio>/`.
+Completed IDs are skipped when rerunning the command. Failed/interrupted runs restart
+training; there is no optimizer-state resume. `--force` explicitly reruns the selected IDs.
+**Do not use `--pending` for this revision campaign:** it selects historical variants too.
+
+Each new run records merged config, training seed, source/data hashes, package versions,
+initial-parameter hash, per-block gradient norms before clipping, nonfinite batch counts,
+epoch duration and peak allocated CUDA memory. Nonfinite batches fail revision runs.
+See [the revision runbook](docs/revision-runs.md) for storage and verification details.
+
+The existing split, MSE objective, batch padding, training-loss checkpoint selection and
+**test-label threshold optimization** are retained. There is no held-out validation set
+in this protocol. The new runs do not resolve that evaluation limitation or establish a
+third independently seeded historical run. No new energy measurement is enabled.
 
 ---
 

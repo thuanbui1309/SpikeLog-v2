@@ -10,6 +10,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pathlib import Path
 from src.utils.common import load_config, seed_everything, get_device, Profiler
+from src.data.prepare import ensure_data
+from src.utils.revision import revision_runs, configure_revision
+from src.utils.manifest import save_manifest
 from src.utils.registry import (
     get_status, get_pending_variants,
     mark_running, mark_completed, mark_failed,
@@ -48,15 +51,21 @@ def _setup_run_logger(log_path: str):
     sys.stdout = _Tee(sys.__stdout__, log_path)
     sys.stderr = _Tee(sys.__stderr__, log_path)
     root = logging.getLogger()
+    root.setLevel(logging.INFO)
     if not any(isinstance(h, logging.FileHandler) and h.baseFilename == os.path.abspath(log_path)
                for h in root.handlers):
         fh = logging.FileHandler(log_path, mode="a", encoding="utf-8")
         fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+        fh._run_handler = True
         root.addHandler(fh)
 
 
 def _restore_streams():
     """Restore original stdout/stderr (close tee files)."""
+    for handler in list(logging.getLogger().handlers):
+        if getattr(handler, "_run_handler", False):
+            logging.getLogger().removeHandler(handler)
+            handler.close()
     if isinstance(sys.stdout, _Tee):
         sys.stdout.close()
         sys.stdout = sys.__stdout__
@@ -115,29 +124,6 @@ def discover_datasets() -> dict[str, Path]:
     return datasets
 
 
-def ensure_data(config: dict, project_root: str, dataset: str) -> str:
-    """Download (if needed) and preprocess the dataset."""
-    output_dir = os.path.join(project_root, config["data"]["output_dir"], dataset)
-    train_file = os.path.join(output_dir, "train_normal.pkl")
-
-    if os.path.exists(train_file):
-        print(f"[✓] Processed data found: {output_dir}")
-        return output_dir
-
-    raw_dir = os.path.join(project_root, config["data"]["raw_dir"], dataset)
-    log_file = os.path.join(raw_dir, config["dataset"]["log_file"])
-    if not os.path.exists(log_file):
-        print(f"[→] Raw data not found for {dataset}. Downloading...")
-        from src.data.download import download_dataset
-        abs_raw_dir = os.path.join(project_root, config["data"]["raw_dir"])
-        download_dataset(config["dataset"], abs_raw_dir, project_root)
-
-    print(f"[→] Preprocessing {dataset}...")
-    from src.data.preprocess import prepare_dataset
-    prepare_dataset(config, project_root)
-    return output_dir
-
-
 def ensure_embeddings(config: dict, project_root: str, dataset: str) -> str:
     """Check if event vectors exist; generate if not."""
     output_dir = os.path.join(project_root, config["data"]["output_dir"], dataset)
@@ -159,21 +145,17 @@ def run_variant(
     dataset_path: Path,
     force: bool = False,
     run_lava: bool = False,
+    revision: tuple | None = None,
+    smoke: bool = False,
+    dry_run: bool = False,
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
     variants = discover_variants()
 
     if variant_id not in variants:
-        print(f"Error: variant '{variant_id}' not found.")
-        print(f"Available: {', '.join(variants.keys())}")
-        return
-
-    if not force:
-        status = get_status(project_root, dataset_name, variant_id)
-        if status == "completed":
-            print(f"[skip] {dataset_name}/{variant_id} already completed. Use --force to re-run.")
-            return
+        raise ValueError(f"Unknown variant: {variant_id}")
+    source_variant = variant_id
 
     config = load_config(
         str(CONFIGS_DIR / "base.yaml"),
@@ -181,8 +163,19 @@ def run_variant(
         str(dataset_path),
     )
 
+    if revision is not None:
+        config = configure_revision(config, *revision, smoke=smoke)
+        variant_id = config["variant"]["id"]
+    if dry_run:
+        print(f"{dataset_name}/{variant_id}: N={config['model']['layers']} "
+              f"seed={config['seed']} rho={config['model'].get('keep_ratio')}")
+        return
+    if not force and get_status(project_root, dataset_name, variant_id) == "completed":
+        print(f"[skip] {dataset_name}/{variant_id} already completed")
+        return
+
     seed_everything(config.get("seed", 42))
-    device = get_device()
+    device = get_device(config.get("device", "auto"))
 
     print(f"\n{'='*60}")
     print(f"Running: {dataset_name} / {variant_id} ({config['variant']['name']})")
@@ -193,7 +186,7 @@ def run_variant(
     os.makedirs(model_dir, exist_ok=True)
     log_path = os.path.join(model_dir, "run.log")
 
-    mark_running(project_root, dataset_name, variant_id, str(variants[variant_id]))
+    mark_running(project_root, dataset_name, variant_id, str(variants[source_variant]))
     _setup_run_logger(log_path)
     print(f"Log file: {log_path}")
 
@@ -207,6 +200,8 @@ def run_variant(
         # Embeddings are shared across all variants for this dataset
         with profiler.track("embeddings"):
             ensure_embeddings(config, project_root, dataset_name)
+
+        save_manifest(config, project_root, model_dir)
 
         with profiler.track("training"):
             if config.get("conversion", {}).get("enabled", False):
@@ -249,6 +244,7 @@ def run_variant(
         mark_failed(project_root, dataset_name, variant_id, str(e))
         print(f"\n[✗] {dataset_name}/{variant_id} failed: {e}")
         traceback.print_exc()
+        raise
 
     finally:
         _restore_streams()
@@ -262,7 +258,14 @@ def main():
     parser.add_argument("--list", action="store_true", help="Show all variant/dataset status")
     parser.add_argument("--pending", action="store_true", help="Run all pending variants")
     parser.add_argument("--lava", action="store_true", help="Run Lava energy profiling")
+    parser.add_argument("--revision", action="store_true", help="Only the 16 approved seed/depth runs")
+    parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines, 2 epochs x 2 batches, 16 predictions")
+    parser.add_argument("--dry-run", action="store_true", help="Print revision matrix without preparing data or training")
     args = parser.parse_args()
+    if args.revision and (args.variant or args.pending or args.list or args.lava):
+        parser.error("--revision cannot be combined with a variant, --pending, --list or --lava")
+    if (args.smoke or args.dry_run) and not args.revision:
+        parser.error("--smoke and --dry-run require --revision")
 
     project_root = str(PROJECT_ROOT)
     all_datasets = discover_datasets()
@@ -270,12 +273,17 @@ def main():
 
     if args.dataset:
         if args.dataset not in all_datasets:
-            print(f"Error: dataset '{args.dataset}' not found.")
-            print(f"Available: {', '.join(all_datasets.keys())}")
-            return
+            parser.error(f"Unknown dataset: {args.dataset}")
         datasets = {args.dataset: all_datasets[args.dataset]}
     else:
         datasets = all_datasets
+
+    if args.revision:
+        for ds_name, ds_path in datasets.items():
+            for source, depth, seed in revision_runs(ds_name):
+                run_variant(source, ds_name, ds_path, force=args.force,
+                            revision=(depth, seed), smoke=args.smoke, dry_run=args.dry_run)
+        return
 
     if args.list:
         print(f"\nDatasets: {', '.join(all_datasets.keys())}")
@@ -316,8 +324,9 @@ def main():
         return
 
     if not args.variant:
-        parser.print_help()
-        return
+        parser.error("Choose a variant, --revision, --pending, or --list")
+    if args.variant not in all_variants:
+        parser.error(f"Unknown variant: {args.variant}")
 
     for ds_name, ds_path in datasets.items():
         run_variant(args.variant, ds_name, ds_path, force=args.force, run_lava=args.lava)

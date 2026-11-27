@@ -12,14 +12,14 @@ import logging
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from sklearn.metrics import f1_score, fbeta_score, precision_score, recall_score
 from tqdm import tqdm
 
 from src.data.embedding import load_event_vectors
 from src.data.dataset import PairwiseTestDataset, collate_test
 from src.models.factory import create_model
-from src.utils.common import get_device
+from src.utils.common import get_device, seed_everything
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +84,8 @@ def predict(config: dict, project_root: str):
     if not os.path.exists(best_path):
         raise FileNotFoundError(f"No trained model at {best_path}. Run training first.")
 
-    device = get_device()
+    seed_everything(config.get("seed", 42))
+    device = get_device(config.get("device", "auto"))
     event_vectors = load_event_vectors(config, project_root)
 
     max_seq_len = data_cfg.get("window_size", 100)
@@ -99,13 +100,18 @@ def predict(config: dict, project_root: str):
         event_vectors, n_cmp, max_seq_len
     )
 
+    limit = config.get("detection", {}).get("max_samples")
+    if limit is not None:
+        test_ds = Subset(test_ds, range(min(limit, len(test_ds))))
+    if not len(test_ds):
+        raise ValueError("Empty test dataset")
     batch_size = config["training"].get("batch_size", 64)
     loader = DataLoader(
         test_ds,
         batch_size=batch_size,
         shuffle=False,
         collate_fn=collate_test,
-        num_workers=2,
+        num_workers=config["training"].get("num_workers", 2),
         pin_memory=True,
     )
 
@@ -140,6 +146,9 @@ def predict(config: dict, project_root: str):
     all_scores = np.array(all_scores)
     all_labels = np.array(all_labels)
 
+    if not np.isfinite(all_scores).all():
+        raise FloatingPointError("Nonfinite prediction scores")
+
     threshold_beta = config.get("detection", {}).get("threshold_beta", 1.0)
     best_f1, best_prec, best_rec, best_thresh = _threshold_search(
         all_scores, all_labels, beta=threshold_beta
@@ -162,6 +171,8 @@ def predict(config: dict, project_root: str):
     print(f"    TP={tp}  TN={tn}  FP={fp}  FN={fn}")
 
     results = {
+        "threshold_protocol": "legacy_test_optimized",
+        "smoke": config.get("experiment", {}).get("kind") == "smoke",
         "precision": float(best_prec),
         "recall": float(best_rec),
         "f1": float(best_f1),

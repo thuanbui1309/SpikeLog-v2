@@ -29,11 +29,6 @@ dev = []
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
 
-[tool.uv.workspace]
-members = [
-    "scripts/benchmark",
-]
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

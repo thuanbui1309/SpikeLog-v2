@@ -22,12 +22,6 @@ resolution-markers = [
     "(python_full_version < '3.11' and platform_machine != 'aarch64' and sys_platform == 'linux') or (python_full_version < '3.11' and sys_platform != 'darwin' and sys_platform != 'linux')",
 ]
 
-[manifest]
-members = [
-    "benchmark",
-    "spikelog-v2",
-]
-
 [[package]]
 name = "argparse"
 version = "1.4.0"
@@ -44,23 +38,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/0d/69/aeadb8ffa1373c3565c1be1ea5111505295d1249c1014e0185a65d3b2a32/asteval-0.9.33.tar.gz", hash = "sha256:94981701f4d252c88aa5e821121b1aabef73a003da138fc6405169c9e675d24d", size = 57211, upload-time = "2024-05-23T15:38:12.278Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ef/f1/801f002b0bd849e764aed90446887f92075125860ca75201338c09d73985/asteval-0.9.33-py3-none-any.whl", hash = "sha256:aae3a0308575a545c8cecc43a6632219e6a90963a56380c74632cf54311e43bf", size = 20441, upload-time = "2024-05-23T15:38:10.364Z" },
-]
-
-[[package]]
-name = "benchmark"
-version = "0.1.0"
-source = { virtual = "scripts/benchmark" }
-dependencies = [
-    { name = "spikingjelly" },
-    { name = "torch" },
-    { name = "tqdm" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "spikingjelly", specifier = ">=0.0.0.0.14" },
-    { name = "torch", specifier = ">=2.3.1" },
-    { name = "tqdm", specifier = ">=4.67.3" },
 ]
 
 [[package]]

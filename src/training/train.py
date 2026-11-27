@@ -7,6 +7,9 @@ reload best checkpoint and halve LR (SorLog distill.py pattern; matters for BSPN
 
 import os
 import logging
+import hashlib
+import time
+from itertools import islice
 
 import torch
 import torch.nn as nn
@@ -16,6 +19,7 @@ from tqdm import tqdm
 from src.data.embedding import generate_event_vectors, load_event_vectors
 from src.data.dataset import PairwiseTrainDataset, collate_train
 from src.models.factory import create_model
+from src.training.telemetry import GradientTelemetry
 from src.utils.logger import TrainingLogger
 from src.utils.common import seed_everything, get_device
 
@@ -36,7 +40,9 @@ def train(config: dict, project_root: str):
     model_dir = os.path.join(project_root, "results", dataset, variant_id)
     os.makedirs(model_dir, exist_ok=True)
 
-    vectors_file = generate_event_vectors(config, project_root)
+    seed = config.get("seed", train_cfg.get("seed", 42))
+    seed_everything(seed)
+    generate_event_vectors(config, project_root)
     event_vectors = load_event_vectors(config, project_root)
 
     train_normal_file = os.path.join(output_dir, "train_normal.pkl")
@@ -53,21 +59,28 @@ def train(config: dict, project_root: str):
         train_normal_file, train_anomaly_file, event_vectors, max_seq_len, min_seq_len
     )
 
+    if not train_ds.normal_seqs or not train_ds.anomaly_seqs:
+        raise ValueError("Training requires nonempty normal and anomalous pools")
     batch_size = train_cfg.get("batch_size", 64)
     loader = DataLoader(
         train_ds,
         batch_size=batch_size,
         shuffle=True,
         collate_fn=collate_train,
-        num_workers=2,
+        num_workers=train_cfg.get("num_workers", 2),
         pin_memory=True,
         drop_last=True,
     )
 
-    seed_everything(train_cfg.get("seed", 42))
-    device = get_device()
+    if len(loader) == 0:
+        raise ValueError("No training batches: reduce batch_size or provide more data")
+    device = get_device(config.get("device", "auto"))
 
     model = create_model(config).to(device)
+    initial_hash = hashlib.sha256()
+    for param in model.parameters():
+        initial_hash.update(param.detach().cpu().numpy().tobytes())
+    log.info("Effective training seed: %s; initial parameters SHA256: %s", seed, initial_hash.hexdigest())
     lr = train_cfg.get("lr", 5e-4)
     weight_decay = train_cfg.get("weight_decay", 0.01)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
@@ -118,8 +131,25 @@ def train(config: dict, project_root: str):
             _freeze_bn(model)
             print(f"  [BN] Froze BatchNorm layers at epoch {epoch} (using running stats)")
 
+        started = time.perf_counter()
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+            torch.cuda.reset_peak_memory_stats(device)
+        epoch_stats = {}
         loss_val = _train_epoch(model, loader, optimizer, criterion, grad_clip, device,
-                                epoch, max_epoch, n_batches_total)
+                                epoch, max_epoch, n_batches_total,
+                                max_batches=train_cfg.get("max_batches"), stats=epoch_stats,
+                                telemetry=train_cfg.get("gradient_telemetry", False))
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+        epoch_stats.update(epoch_seconds=time.perf_counter() - started,
+                           peak_cuda_mb=torch.cuda.max_memory_allocated(device) / 1024**2
+                           if device.type == "cuda" else None,
+                           seed=seed, initial_parameters_sha256=initial_hash.hexdigest())
+        if config.get("experiment") and (epoch_stats["nonfinite_loss_batches"] or
+                                         epoch_stats["nonfinite_gradient_batches"]):
+            train_logger.log_epoch(epoch, epoch_stats)
+            raise FloatingPointError("Nonfinite training batch; see training_log.json")
 
         if torch.isnan(torch.tensor(loss_val)) or torch.isinf(torch.tensor(loss_val)):
             nan_count += 1
@@ -146,7 +176,7 @@ def train(config: dict, project_root: str):
             epochs_no_improve += 1
 
         cur_lr = optimizer.param_groups[0]["lr"]
-        train_logger.log_epoch(epoch, {"train_loss": loss_val, "best_loss": best_loss, "lr": cur_lr})
+        train_logger.log_epoch(epoch, {"train_loss": loss_val, "best_loss": best_loss, "lr": cur_lr, **epoch_stats})
         print(f"  Epoch {epoch:3d}/{max_epoch} | loss={loss_val:.4f} | best={best_loss:.4f} | lr={cur_lr:.1e}{marker}")
 
         if scheduler_type == "cosine":
@@ -157,6 +187,9 @@ def train(config: dict, project_root: str):
         if epochs_no_improve >= patience:
             print(f"  [Early stop] no improvement for {patience} epochs")
             break
+
+    if not os.path.exists(best_path) or best_loss == float("inf"):
+        raise RuntimeError("Training produced no valid checkpoint")
 
     print(f"\n[✓] Training complete. Best loss={best_loss:.4f}")
     print(f"    Model saved to: {best_path}")
@@ -176,12 +209,19 @@ def _train_epoch(
     epoch: int = 0,
     max_epoch: int = 0,
     n_batches_total: int = 0,
+    max_batches: int | None = None,
+    stats: dict | None = None,
+    telemetry: bool = False,
 ) -> float:
     model.train()
     total_loss = 0.0
     n_batches = 0
 
-    pbar = tqdm(loader, desc=f"  Epoch {epoch:3d}/{max_epoch}", leave=False,
+    stats = stats if stats is not None else {}
+    stats.update(nonfinite_loss_batches=0, nonfinite_gradient_batches=0, optimizer_steps=0)
+    gradients = GradientTelemetry(model) if telemetry else None
+    batches = islice(loader, max_batches) if max_batches is not None else loader
+    pbar = tqdm(batches, desc=f"  Epoch {epoch:3d}/{max_epoch}", leave=False,
                 bar_format="{l_bar}{bar:30}{r_bar}")
 
     for x1, x2, y in pbar:
@@ -193,12 +233,18 @@ def _train_epoch(
         score = model(x1, x2).squeeze(-1)  # (B,)
         loss = criterion(score, y)
 
-        if torch.isnan(loss) or torch.isinf(loss):
+        if not torch.isfinite(loss):
+            stats["nonfinite_loss_batches"] += 1
             continue
 
         loss.backward()
-        nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        gradients_finite = gradients.record() if gradients else True
+        total_norm = nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        if not gradients_finite or not torch.isfinite(total_norm):
+            stats["nonfinite_gradient_batches"] += 1
+            continue
         optimizer.step()
+        stats["optimizer_steps"] += 1
 
         total_loss += loss.item()
         n_batches += 1
@@ -207,6 +253,8 @@ def _train_epoch(
 
     pbar.close()
 
+    if gradients:
+        stats["gradient_norm_preclip"] = gradients.summary()
     if n_batches == 0:
         return float("nan")
     return total_loss / n_batches

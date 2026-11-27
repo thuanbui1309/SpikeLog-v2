@@ -42,7 +42,10 @@ def prepare_dataset(config: dict, project_root: str):
     logad_dir = ds_cfg.get("logadempirical_dir")
     if logad_dir:
         logad_dir = os.path.join(project_root, logad_dir)
-        if not os.path.exists(structured_file):
+        imported = os.path.exists(structured_file) and os.path.exists(templates_file)
+        if dataset == "hdfs":
+            imported = imported and os.path.exists(os.path.join(raw_dir, "anomaly_label.csv"))
+        if not imported:
             print("[1/4] Using LogADEmpirical pre-parsed data...")
             _import_logadempirical(logad_dir, structured_file, templates_file, ds_cfg, raw_dir=raw_dir)
         else:
@@ -64,7 +67,8 @@ def prepare_dataset(config: dict, project_root: str):
     # BGL/TDB (chronological + window): split raw lines first, then window each partition.
     # HDFS (block_id + shuffle): window all sessions, then split.
     train_normal_file = os.path.join(output_dir, "train_normal.pkl")
-    if not os.path.exists(train_normal_file):
+    if not all(os.path.exists(os.path.join(output_dir, name))
+               for name in ("train_normal.pkl", "train_anomaly.pkl", "test.pkl")):
         split_method = data_cfg.get("split_method", "shuffle")
         session_type = ds_cfg.get("session_type", "block_id")
 
@@ -157,14 +161,21 @@ def _import_logadempirical(logad_dir, structured_file, templates_file, ds_cfg, r
             f"LogADEmpirical structured CSV not found: {src_structured}\n"
             f"Download from https://zenodo.org/record/8115559")
 
+    if not os.path.exists(src_templates):
+        raise FileNotFoundError(f"Missing LogADEmpirical templates: {src_templates}")
+    if dataset == "hdfs" and not os.path.exists(os.path.join(logad_dataset_dir, "anomaly_label.csv")):
+        raise FileNotFoundError("Missing HDFS anomaly_label.csv")
+
+    # Publish the structured CSV only once import finishes; an interrupted copy
+    # must never be mistaken for a complete input on the next setup invocation.
+    partial = structured_file + ".part"
     sample_lines = ds_cfg.get("sample_lines")
     if sample_lines:
         print(f"  Sampling first {sample_lines:,} lines from LogADEmpirical {log_base}...")
         n_written = 0
         with open(src_structured, 'r', errors='ignore') as fin, \
-             open(structured_file, 'w', encoding='utf-8') as fout:
-            header = fin.readline()
-            fout.write(header)
+             open(partial, 'w', encoding='utf-8') as fout:
+            fout.write(fin.readline())
             for i, line in enumerate(fin):
                 if i >= sample_lines:
                     break
@@ -173,22 +184,17 @@ def _import_logadempirical(logad_dir, structured_file, templates_file, ds_cfg, r
         print(f"  Wrote {n_written:,} lines to {os.path.basename(structured_file)}")
     else:
         print(f"  Copying LogADEmpirical structured CSV ({os.path.basename(src_structured)})...")
-        shutil.copy2(src_structured, structured_file)
+        shutil.copy2(src_structured, partial)
 
-    if os.path.exists(src_templates):
-        shutil.copy2(src_templates, templates_file)
-    else:
-        print(f"  Warning: templates file not found at {src_templates}")
-
-    # HDFS needs anomaly_label.csv for _sessions_block_id.
+    shutil.copy2(src_templates, templates_file + ".part")
+    os.replace(templates_file + ".part", templates_file)
     if dataset == "hdfs" and raw_dir:
         src_labels = os.path.join(logad_dataset_dir, "anomaly_label.csv")
-        if os.path.exists(src_labels):
-            dst_labels = os.path.join(raw_dir, "anomaly_label.csv")
-            if not os.path.exists(dst_labels):
-                os.makedirs(os.path.dirname(dst_labels), exist_ok=True)
-                shutil.copy2(src_labels, dst_labels)
-                print(f"  Copied anomaly_label.csv to {dst_labels}")
+        dst_labels = os.path.join(raw_dir, "anomaly_label.csv")
+        os.makedirs(raw_dir, exist_ok=True)
+        shutil.copy2(src_labels, dst_labels + ".part")
+        os.replace(dst_labels + ".part", dst_labels)
+    os.replace(partial, structured_file)
 
 
 def _create_mapping(templates_file, mapping_file):
