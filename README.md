@@ -182,15 +182,15 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ## Revision runs: additional seeds and depth
 
-The approved matrix is **4 datasets × 3 depths (N=2,4,6) × 2 seeds (2026,2027) = 24 new runs**.
+The approved matrix is **4 datasets × 3 depths (N=2,4,6) × 3 seeds (42,1234,2026) = 36 new runs**.
 Each depth prunes after every block; each dataset keeps the ratio in the table above.
 
 ```bash
-bash run.sh --revision --dry-run          # inspect all 24; no data download or training
+bash run.sh --revision --dry-run          # inspect all 36; no data download or training
 bash setup.sh bgl --smoke                 # first 200k real rows, separate processed directory
 bash run.sh --revision --dataset bgl --smoke
 
-# Full runs, one dataset at a time (six runs per command)
+# Full runs, one dataset at a time (nine runs per command)
 bash setup.sh bgl
 bash run.sh --revision --dataset bgl
 # Repeat with spirit, thunderbird, then hdfs after checking free space.
@@ -214,8 +214,8 @@ See [the revision runbook](docs/revision-runs.md) for storage and verification d
 
 The existing split, MSE objective, batch padding, training-loss checkpoint selection and
 **test-label threshold optimization** are retained. There is no held-out validation set
-in this protocol. The new runs do not resolve that evaluation limitation or establish a
-third independently seeded historical run. No new energy measurement is enabled.
+in this protocol. The new runs do not resolve that evaluation limitation. Each depth has three configured
+training seeds; historical runs are not counted toward these three. No new energy measurement is enabled.
 
 ---
 

@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 KEEP_RATIOS = {"bgl": 0.60, "spirit": 0.50, "thunderbird": 0.90, "hdfs": 0.50}
-SEEDS = (2026, 2027)
+SEEDS = (42, 1234, 2026)
 DEPTHS = (2, 4, 6)
 SMOKE_LINES = 200_000
 

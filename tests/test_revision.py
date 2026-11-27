@@ -13,7 +13,7 @@ from src.utils.revision import DEPTHS, SEEDS, KEEP_RATIOS, configure_revision, r
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def configuration(dataset, depth=2, seed=2026, smoke=False):
+def configuration(dataset, depth=2, seed=42, smoke=False):
     source = revision_runs(dataset)[0][0]
     base = load_config(str(ROOT / 'configs/base.yaml'),
                        str(ROOT / f'configs/variants/{source}.yaml'),
@@ -24,7 +24,7 @@ def configuration(dataset, depth=2, seed=2026, smoke=False):
 class RevisionTests(unittest.TestCase):
     def test_matrix_and_model_depth(self):
         self.assertEqual(DEPTHS, (2, 4, 6))
-        self.assertEqual(SEEDS, (2026, 2027))
+        self.assertEqual(SEEDS, (42, 1234, 2026))
         identities = set()
         for dataset, ratio in KEEP_RATIOS.items():
             for _, depth, seed in revision_runs(dataset):
@@ -37,7 +37,7 @@ class RevisionTests(unittest.TestCase):
                 self.assertEqual(model.encoder.prune_after, set(range(1, depth + 1)))
                 self.assertNotIn('max_batches', cfg['training'])
                 self.assertNotIn('max_samples', cfg['detection'])
-        self.assertEqual(len(identities), 24)
+        self.assertEqual(len(identities), 36)
 
     def test_smoke_isolation_and_limits(self):
         for dataset in KEEP_RATIOS:
@@ -59,8 +59,9 @@ class RevisionTests(unittest.TestCase):
             for p in create_model(cfg).parameters():
                 h.update(p.detach().numpy().tobytes())
             return h.hexdigest()
-        self.assertEqual(identity(2026), identity(2026))
-        self.assertNotEqual(identity(2026), identity(2027))
+        hashes = [identity(seed) for seed in SEEDS]
+        self.assertEqual(hashes, [identity(seed) for seed in SEEDS])
+        self.assertEqual(len(set(hashes)), 3)
 
     def test_selective_archive_members(self):
         for dataset in KEEP_RATIOS:
@@ -70,11 +71,11 @@ class RevisionTests(unittest.TestCase):
             self.assertTrue(all('embeddings' not in name for name in names))
         self.assertIn('HDFS/anomaly_label.csv', required_members('hdfs'))
 
-    def test_cli_dry_run_has_exactly_twenty_four_runs(self):
+    def test_cli_dry_run_has_exactly_thirty_six_runs(self):
         result = subprocess.run([sys.executable, 'scripts/run_variant.py', '--revision', '--dry-run'],
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(result.stdout.strip().splitlines()), 24)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 36)
 
     def test_invalid_cli_fails(self):
         for args in [('unknown_variant',), ('--revision', '--dataset', 'unknown'),

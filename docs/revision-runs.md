@@ -2,7 +2,7 @@
 
 ## Scope
 
-Four datasets, N=2, N=4 and N=6, seeds 2026 and 2027: 24 new runs. Only additional seeds/depth
+Four datasets, N=2, N=4 and N=6, seeds 42, 1234 and 2026: 36 new runs. Only additional seeds/depth
 and setup reliability are changed. No historical results or manuscript edits are included.
 The effective configuration starts from each dataset's existing s3 pruning sweep variant;
 variant overrides take precedence over dataset YAML, including the existing learning rate.
@@ -11,9 +11,9 @@ The root seed now reaches training instead of being silently reset to 42.
 Seed identity: the historical base YAML says 1234, but the pre-fix direct-training code
 used `training.seed` with fallback 42; no variant supplied that override. This establishes
 code behavior, not the seed provenance of each saved historical checkpoint, which lacks
-an immutable run manifest. The two newly configured training seeds are 2026 and 2027.
-N=4 and N=6 each have only these two runs per dataset; do not count a historical N=2 run
-as a third seed of a deeper architecture. N=6 uses pruning after blocks 1 through 6 with
+an immutable run manifest. The configured training seeds are 42, 1234 and 2026.
+Each depth has three revision runs per dataset; historical runs are not counted toward
+these three, even if they might have used the same numerical seed. N=6 uses pruning after blocks 1 through 6 with
 the same dataset-specific keep ratios and training settings as the other depths.
 
 ## Commands
@@ -27,7 +27,7 @@ bash run.sh --revision --dataset bgl
 ```
 
 Repeat the last two commands for `spirit`, `thunderbird`, then `hdfs`. Omit `--dataset`
-only when intending to run the whole 24-run matrix. Use `--list --dataset bgl` to inspect
+only when intending to run the whole 36-run matrix. Use `--list --dataset bgl` to inspect
 registry status; revision output folders also contain effective configuration and logs.
 `--force` overwrites the selected run's artifacts. Do not use it for routine continuation.
 
@@ -45,7 +45,7 @@ on platform. Do not equate disk capacity with sufficient RAM for full pandas pre
 
 Run one dataset at a time. Before the next dataset, check `df -h .` and
 `du -sh .venv data results`. Scripts do not automatically delete earlier datasets.
-After all six runs for a dataset complete and results are backed up, its extracted source
+After all nine runs for a dataset complete and results are backed up, its extracted source
 folder under `data/logadempirical/{BGL,Spirit,Thunderbird,HDFS}` and its intermediate
 `*.csv` / `sessions.pkl` under `data/processed/<dataset>` can be removed if space is needed.
 Keep the shared ZIP, FastText cache, train/test pickles, template JSON, event_vectors.npy,
@@ -70,7 +70,7 @@ The legacy protocol still chooses thresholds using test labels and checkpoints u
 training loss. No validation holdout was introduced. Treat results accordingly; do not
 present smoke F1 or the historical run as a newly verified independent seed.
 
-## Local verification
+## Local verification of the earlier 2026/2027 matrix
 
 Verified locally on 2026-11-27 with Python 3.12.10, PyTorch 2.3.1+cu121 and an
 NVIDIA GeForce RTX 4060 Laptop GPU:
@@ -114,3 +114,16 @@ The runner skipped all eight previously completed N2/N4 smoke runs; SHA-256 chec
 confirmed their 72 artifact files were unchanged. Targeted lint, shell syntax and diff
 checks passed. Evidence: `results/depth6-smoke-verification.json` and per-run artifacts.
 Full 24-run training and remote push remain NOT RUN.
+
+### Three-seed matrix update
+
+The current matrix replaces seeds 2026/2027 with 42/1234/2026: 36 runs total,
+nine per dataset. Seed 2026 keeps its existing run IDs; seed 2027 is no longer
+scheduled. Completed matching revision IDs are skipped; historical variant IDs
+are separate. The smoke evidence above covers the earlier seed set and is not
+training evidence for seeds 42/1234. Full training of the new matrix is NOT RUN.
+
+Verification: all 10 regression tests, targeted Ruff checks (E9/F63/F7/F82),
+36-run CLI matrix test, nine-run BGL wrapper dry-run, diff checks and source review
+PASS. Initialization is repeatable for each configured seed and distinct across
+the three seeds. These checks do not constitute new full training or GPU smoke runs.
