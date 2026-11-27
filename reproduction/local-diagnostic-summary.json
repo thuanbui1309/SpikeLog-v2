@@ -1,0 +1,169 @@
+{
+  "input_hashes_match_server": true,
+  "historical_metrics": {
+    "precision": 0.9587378640776699,
+    "recall": 0.966952264381885,
+    "f1": 0.9628275441803779,
+    "specificity": 0.9960511033681766,
+    "threshold": 2.5927640511162915,
+    "n_test": 9427,
+    "n_anomaly": 817,
+    "TP": 790,
+    "TN": 8576,
+    "FP": 34,
+    "FN": 27
+  },
+  "current_input_historical_checkpoint_metrics": {
+    "f1": 0.9628275441803779,
+    "precision": 0.9587378640776699,
+    "recall": 0.966952264381885,
+    "threshold": 2.590428119328753,
+    "n_test": 9427,
+    "n_anomaly": 817,
+    "TP": 790,
+    "FP": 34,
+    "TN": 8576,
+    "FN": 27
+  },
+  "test_labels_identical": true,
+  "predictions_identical": true,
+  "score_correlation": 0.9995555002247248,
+  "maximum_absolute_score_difference": 0.199823260307312,
+  "interpretation": "Inference metrics and all predicted labels match using historical checkpoint and current server-identical inputs; training reproduction remains unresolved.",
+  "first_epoch_diagnostics": {
+    "local_gpu": "RTX4060 Laptop",
+    "seed": 42,
+    "batch_size": 64,
+    "losses": [
+      1.124836251281948,
+      1.124836251281948
+    ],
+    "repeat_weights_bitwise_equal": true,
+    "historical_first_epoch_loss": 1.0840303704952141,
+    "server_restored_first_epoch_loss": 1.1191315407436246,
+    "interpretation": "Same-machine repeated epoch is bitwise stable; historical training trajectory remains unmatched. Runtime/numerical differences remain a hypothesis, not a proven sole cause."
+  },
+  "inference_manifest": {
+    "source_commit": "2e7328ccd3b43bd706f70843a7d059b7c36ad4b9",
+    "archive_sha256": "860623453c14ccac08f9a7213d41a398213b7a52c1e6be40f7c554386143de0b",
+    "adapter_sha256": "60181b63c9d1241b27963fb8fd82cc3afb41ef31da7aaf1b475069a19ae0125b",
+    "config": {
+      "seed": 1234,
+      "device": "auto",
+      "data": {
+        "raw_dir": "data/raw",
+        "output_dir": "data/processed",
+        "embedding_dim": 300,
+        "window_size": 100,
+        "step_size": 100,
+        "train_ratio": 0.8,
+        "valid_ratio": 0.1,
+        "n_comparisons": 30,
+        "min_seq_len": 1,
+        "max_seq_len": 100,
+        "split_method": "chronological"
+      },
+      "training": {
+        "batch_size": 64,
+        "max_epoch": 80,
+        "lr": 0.0005,
+        "patience": 20,
+        "optimizer": "adam",
+        "weight_decay": 0.01,
+        "grad_clip": 1.0,
+        "scheduler": "plateau",
+        "scheduler_patience": 3,
+        "min_lr": 1e-06
+      },
+      "detection": {
+        "threshold_search": true,
+        "threshold_steps": 100
+      },
+      "energy": {
+        "loihi2": {
+          "sop_pj": 0.052,
+          "neuron_pj": 0.081,
+          "routing_pj": 0.025
+        },
+        "cmos_45nm": {
+          "fma_pj": 4.6,
+          "sop_pj": 0.9
+        }
+      },
+      "lava": {
+        "enabled": false,
+        "backend": "slayer",
+        "quantize_8bit": true
+      },
+      "dataset": {
+        "name": "bgl",
+        "log_file": "BGL.log",
+        "log_format": "<Label> <Id> <Date> <Code1> <Time> <Code2> <Component1> <Component2> <Level> <Content>",
+        "session_type": "fixed_window",
+        "anomaly_labels": "per_line",
+        "fixed_window_size": 100,
+        "fixed_step_size": 100,
+        "drain_depth": 3,
+        "drain_st": 0.3,
+        "drain_regex": [
+          "(0x)[0-9a-fA-F]+",
+          "\\d+.\\d+.\\d+.\\d+",
+          "\\d+"
+        ],
+        "logadempirical_dir": "data/logadempirical",
+        "download_url": "https://zenodo.org/records/3227177/files/BGL.tar.gz",
+        "download_extract": "tar"
+      },
+      "variant": {
+        "id": "s3_kr060",
+        "name": "Pruning sweep kr=0.60",
+        "type": "snn",
+        "description": "BSPN + pruning kr=0.60 -- RQ4 sweep"
+      },
+      "model": {
+        "architecture": "spikelog_sdsa_pruned",
+        "embedding_dim": 300,
+        "hidden": 128,
+        "layers": 2,
+        "attn_heads": 4,
+        "norm": "bspn",
+        "bias": false,
+        "tau": 2.0,
+        "v_threshold": 0.3,
+        "surrogate": "atan",
+        "detach_reset": false,
+        "prune_after_layers": [
+          1,
+          2
+        ],
+        "keep_ratio": 0.6
+      }
+    },
+    "input_sha256": {
+      "train_normal.pkl": "fb5823aae4f7d459184dad8e9af21fe19110d6ac71ccd2cde7492a231973b37e",
+      "train_anomaly.pkl": "61ba3bb7a50e096d7fa7d64de9dc4ee7749a168ce25fef51b55dcdc28e8b89a4",
+      "test.pkl": "4e3820cbbdcc8d00c86bf467b3673dbdb568739efa5750d2bff9fd26423c9472",
+      "event_vectors.npy": "ebc888e32e62c7d48594cda5feae327d1f1eaa3d0595e3a8445ddd60886f7d4e",
+      "templates_text.json": "08a5c445ca7f19944117b4b226d3f971b315c6fe8a80043bf9cc68f0daf41a0a",
+      "log_templates.json": "26335fe58a2ac2f5ac8ad7d7b6a3653200f337b08b3f2020dc71ccca4ab0791b"
+    },
+    "reference_seed": 1234,
+    "reference_bank_sha256": "70385344098575a414b5caf89dc646a1c0aa492a311408d7b5afd9ab50337a72",
+    "batch_size": 64,
+    "n_test": 9427,
+    "smoke": false,
+    "protocol": "paired_diagnostic_fixed_references_legacy_test_optimized_threshold",
+    "torch": "2.3.1+cu121",
+    "numpy": "1.26.4",
+    "python": "3.12.10 | packaged by conda-forge | (main, Apr 10 2025, 22:21:13) [GCC 13.3.0]",
+    "cuda": "12.1",
+    "cudnn": 8902,
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "checkpoints": {
+      "historical": {
+        "path": "reproduction/historical-bgl-kr060.pth",
+        "sha256": "4f530c286657e0d9e3355f99e85f7a0bbc1038734bbff7fc33c9228986473bde"
+      }
+    }
+  }
+}
