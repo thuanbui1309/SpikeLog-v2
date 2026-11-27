@@ -1,18 +1,19 @@
-# Revision campaign: 64 new runs + 20 historical results
+# Revision campaign: 136 new runs + 20 historical results
 
 ## Approved scope
 
-Four datasets, batch 64, training seeds 42/1234/2026. Each dataset has 16 new runs:
+Four datasets, batch 64, training seeds 42/1234/2026. Each dataset has 34 new runs:
 
 | Research purpose | Configuration | Reused seed 42 | New runs |
 |------------------|---------------|---------------|----------|
 | RQ1/RQ6 | N2 BSPN, ratios 0.50/0.60/0.70/0.90; add 1234/2026 | 16 | 32 |
 | RQ2 | N2 LayerNorm without pruning; add 1234/2026 | 4 | 8 |
-| Depth comment | N4/N6 BSPN, preferred ratio, all three seeds | 0 | 24 |
-| Total across four datasets | | 20 | 64 |
+| Depth comment | N4/N6 BSPN, all four ratios, all three seeds | 0 | 96 |
+| Total across four datasets | | 20 | 136 |
 
-Preferred deep ratios: BGL 0.60, Spirit 0.50, Thunderbird 0.90, HDFS 0.50. Pruning is applied
-after every block. RQ1 headline results are a subset of RQ6; they add no training runs.
+Every depth sweeps ratios 0.50/0.60/0.70/0.90. Historical preferred ratios only
+determine execution order. Compare ratios using the three-seed mean at each dataset
+and depth, retaining all seed results. Pruning is applied after every block. RQ1 headline results are a subset of RQ6; they add no training runs.
 RQ3, energy/overhead and pruning-mechanism controls remain unchanged/deferred. There is
 no deeper LayerNorm control, so these runs alone do not establish causal superiority of
 BSPN gradient stability over LayerNorm at depth 4/6.
@@ -30,8 +31,8 @@ bash run.sh --revision --dry-run
 bash run.sh --revision
 ```
 
-The preview prints exactly 64 full-run lines. `--dataset bgl` restricts both preview and
-execution to 16 runs; the same applies to the other three datasets. Execution is sequential.
+The preview prints exactly 136 full-run lines. `--dataset bgl` restricts both preview and
+execution to 34 runs; the same applies to the other three datasets. Execution is sequential.
 Use a persistent terminal session such as tmux when disconnecting SSH.
 
 If setup previously completed and `data/` and `.venv/` remain intact, setup is unnecessary.
@@ -57,7 +58,7 @@ deviation, identifying the historical contribution.
 
 New pruned IDs: `rev_n<depth>_seed<seed>_kr<ratio>_bs64`.
 New LayerNorm IDs: `rev_ln_n2_seed<seed>_bs64`.
-Old unsuffixed and `_bs128` outputs are separate and never count as these new 64 runs.
+Old unsuffixed and `_bs128` outputs are separate and never count as these new 136 runs.
 No N2/seed 42 training jobs are generated, even with an empty registry; they are covered
 by the historical snapshot. This is matrix design, not a hardcoded completed-run count.
 
@@ -99,15 +100,21 @@ protocol still selects checkpoints by training loss and thresholds using test la
 Smoke command: `bash run.sh --revision --dataset bgl --smoke` after
 `bash setup.sh bgl --smoke`. It uses separate first 200k-line data, two epochs × two batches,
 batch 8, two references and up to 16 test samples. It tests execution, not convergence or
-full-data capacity. Full training on the 64-run campaign remains server work.
+full-data capacity. Full training on the 136-run campaign remains server work.
 
-Local verification: all 24 regression tests PASS; all 16 BGL smoke jobs completed with
-finite losses, per-block gradients and scores; a second invocation skipped all 16.
-All 80 hashes for the 20 retained historical artifact sets remain unchanged. Other
-datasets were checked structurally, not newly smoke-trained in this update.
+The previous 64-job campaign is a subset of this 136-job campaign: all existing IDs
+and effective configurations remain unchanged, so completed jobs skip and incomplete
+jobs resume. The expansion adds 72 jobs, or 18 per dataset. The historical snapshot
+continues to contribute 20 results, giving 156 total results.
+
+Verification: 24 regression tests PASS; preview lists 136 jobs. All 64 prior effective
+configurations match exactly. BGL smoke completed the 18 added jobs and skipped the
+16 existing jobs; all 34 artifact sets have finite losses, gradients and scores. All
+80 historical artifact hashes remain unchanged. Other datasets were checked structurally;
+full campaign training remains NOT RUN locally.
 
 The older matrix was 180 batch 128 runs. That selection is superseded. Its earlier smoke
-checks are historical evidence only. Current tests verify 64 unique new jobs, absence of
+checks are historical evidence only. Current tests verify 136 unique new jobs, absence of
 N2/seed 42 retraining, exact RQ/depth coverage, 20 retained metrics, skip/resume behavior and
 smoke isolation. See the project action log for prior verification history.
 

@@ -35,7 +35,7 @@ class RevisionTests(unittest.TestCase):
         identities = set()
         for dataset in KEEP_RATIOS:
             runs = revision_runs(dataset)
-            self.assertEqual(len(runs), 16)
+            self.assertEqual(len(runs), 34)
             for source, depth, seed in runs:
                 cfg = configuration(dataset, depth, seed, source=source)
                 identities.add((dataset, cfg['variant']['id']))
@@ -62,7 +62,7 @@ class RevisionTests(unittest.TestCase):
                     self.assertEqual(cfg['training']['max_epoch'], 80)
                 self.assertNotIn('max_batches', cfg['training'])
                 self.assertNotIn('max_samples', cfg['detection'])
-        self.assertEqual(len(identities), 64)
+        self.assertEqual(len(identities), 136)
 
     def test_approved_coverage_and_old_id_isolation(self):
         expected_sources = {'s3_kr050', 's3_kr060', 's3_kr070', 's3_kr090', 's1_spikelog_sdsa'}
@@ -72,7 +72,13 @@ class RevisionTests(unittest.TestCase):
             self.assertEqual(n2, {(source, seed) for source in expected_sources for seed in (1234, 2026)})
             deep = {(source, depth, seed) for source, depth, seed in runs if depth != 2}
             preferred = f's3_kr{round(ratio * 100):03d}'
-            self.assertEqual(deep, {(preferred, depth, seed) for depth in (4, 6) for seed in (42, 1234, 2026)})
+            pruning_sources = expected_sources - {'s1_spikelog_sdsa'}
+            self.assertEqual(deep, {(source, depth, seed) for source in pruning_sources
+                                    for depth in (4, 6) for seed in (42, 1234, 2026)})
+            # All 64 previously approved jobs retain their IDs and configuration.
+            previous = {(source, 2, seed) for source in expected_sources for seed in (1234, 2026)}
+            previous |= {(preferred, depth, seed) for depth in (4, 6) for seed in (42, 1234, 2026)}
+            self.assertTrue(previous <= runs)
             for source, depth, seed in runs:
                 cfg = configuration(dataset, depth, seed, source=source)
                 self.assertTrue(cfg['variant']['id'].endswith('_bs64'))
@@ -152,11 +158,11 @@ class RevisionTests(unittest.TestCase):
             self.assertTrue(all('embeddings' not in name for name in names))
         self.assertIn('HDFS/anomaly_label.csv', required_members('hdfs'))
 
-    def test_cli_dry_run_has_exactly_sixty_four_runs(self):
+    def test_cli_dry_run_has_exactly_136_runs(self):
         result = subprocess.run([sys.executable, 'scripts/run_variant.py', '--revision', '--dry-run'],
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(result.stdout.strip().splitlines()), 64)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 136)
 
     def test_invalid_cli_fails(self):
         for args in [('unknown_variant',), ('--revision', '--dataset', 'unknown'),

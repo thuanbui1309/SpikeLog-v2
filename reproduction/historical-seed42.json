@@ -1,5 +1,5 @@
 {
-  "purpose": "Retained historical N2 seed42 results; combine with 64 fresh runs for the approved 84-result revision.",
+  "purpose": "Retained historical N2 seed42 results; combine with 136 fresh runs for the approved 156-result revision.",
   "limitations": [
     "Seed42 follows historical code behavior; original checkpoints lack immutable seed manifests.",
     "Historical metrics are reused, not newly trained or a claim of bitwise training reproduction.",

@@ -264,7 +264,7 @@ def main():
     parser.add_argument("--list", action="store_true", help="Show all variant/dataset status")
     parser.add_argument("--pending", action="store_true", help="Run all pending variants")
     parser.add_argument("--lava", action="store_true", help="Run Lava energy profiling")
-    parser.add_argument("--revision", action="store_true", help="Only the 64 new batch64 runs; reuse 20 historical seed42 results")
+    parser.add_argument("--revision", action="store_true", help="Only the 136 new batch64 runs; reuse 20 historical seed42 results")
     parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines, 2 epochs x 2 batches, 16 predictions")
     parser.add_argument("--dry-run", action="store_true", help="Print revision matrix without preparing data or training")
     args = parser.parse_args()

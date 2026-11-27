@@ -182,23 +182,23 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ## Revision runs: RQ2, RQ6, additional seeds and depth
 
-The approved campaign trains **64 new runs, 16 per dataset**, at **batch 64**. Together
-with **20 retained historical N2/seed 42 results**, this provides 84 results:
+The approved campaign trains **136 new runs, 34 per dataset**, at **batch 64**. Together
+with **20 retained historical N2/seed 42 results**, this provides 156 results:
 
 | Purpose | Configuration | Historical results | New training runs |
 |---------|---------------|--------------------|-------------------|
 | RQ1/RQ6 | N2, BSPN, ratios 0.50/0.60/0.70/0.90; add seeds1234/2026 | 16 | 32 |
 | RQ2 | N2, LayerNorm without pruning; add seeds1234/2026 | 4 | 8 |
-| Depth comment | N4/N6, BSPN at each dataset's preferred ratio; seeds 42/1234/2026 | 0 | 24 |
-| Total | Four datasets | 20 | 64 |
+| Depth comment | N4/N6, BSPN, all four ratios; seeds 42/1234/2026 | 0 | 96 |
+| Total | Four datasets | 20 | 136 |
 
-Deep runs use BGL 0.60, Spirit 0.50, Thunderbird 0.90 and HDFS 0.50, pruning after every
-block. No deep ratio sweep or deep LayerNorm runs are scheduled. RQ3 and energy/control
+All depths sweep ratios 0.50/0.60/0.70/0.90, pruning after every block. Historical
+preferred ratios only determine run order. No deep LayerNorm runs are scheduled. RQ3 and energy/control
 studies are outside this campaign. Source training settings remain: BSPN up to80epochs,
 clip1; LayerNorm up to50epochs, clip5; dataset patience unchanged.
 
 The retained metrics and original artifact hashes are tracked in
-[`reproduction/historical-seed42.json`](reproduction/historical-seed 42.json), outside
+[`reproduction/historical-seed42.json`](reproduction/historical-seed42.json), outside
 `results/`. Deleting server outputs does not delete this snapshot. Historical full
 checkpoints/logs remain in the research backup; the snapshot does not recreate them.
 Seed42 is inferred from historical training code, not embedded checkpoint metadata.
@@ -206,7 +206,7 @@ These are reused historical results, not newly trained replicas.
 
 ```bash
 git pull --ff-only origin main
-bash run.sh --revision --dry-run  # exactly64 lines, or16 with --dataset bgl
+bash run.sh --revision --dry-run  # exactly 136 lines, or 34 with --dataset bgl
 bash run.sh --revision            # sequential; all four datasets already prepared
 
 # If data is not prepared, or storage requires one dataset at a time:
@@ -225,7 +225,7 @@ Do not use `--force` for continuation or `--pending` for this revision campaign.
 For bounded local pipeline checks, prepare `bash setup.sh bgl --smoke`, then run
 `bash run.sh --revision --dataset bgl --smoke`. Smoke uses separate data/results,
 batch 8, two epochs × two batches and up to 16 test samples. Its metrics are not research
-results. All 64 configurations are checked structurally; smoke does not prove convergence.
+results. All 136 configurations are checked structurally; smoke does not prove convergence.
 
 Each new run saves effective configuration, source/data hashes, seed, package/GPU details,
 per-block gradient statistics and checkpoint state. Legacy split, MSE, padding, training-loss

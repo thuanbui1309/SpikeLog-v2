@@ -1,4 +1,4 @@
-"""64 new batch-64 runs supplement 20 retained historical seed-42 results."""
+"""136 new batch-64 runs supplement 20 retained historical seed-42 results."""
 
 from copy import deepcopy
 
@@ -16,11 +16,11 @@ def revision_runs(dataset):
     preferred = KEEP_RATIOS[dataset]
     ratios = (preferred, *(ratio for ratio in SWEEP_RATIOS if ratio != preferred))
     sources = [f"s3_kr{round(ratio * 100):03d}" for ratio in ratios]
-    sources.append("s1_spikelog_sdsa")
-    runs = [(source, 2, seed) for source in sources for seed in ADDITIONAL_SEEDS]
-    # N4/N6: all three seeds, only the predeclared per-dataset pruning ratio.
-    depth_source = f"s3_kr{round(preferred * 100):03d}"
-    runs.extend((depth_source, depth, seed) for depth in (4, 6) for seed in SEEDS)
+    runs = [(source, 2, seed) for source in [*sources, "s1_spikelog_sdsa"]
+            for seed in ADDITIONAL_SEEDS]
+    # N4/N6: sweep every ratio with all three seeds at each depth.
+    runs.extend((source, depth, seed) for depth in (4, 6)
+                for source in sources for seed in SEEDS)
     return runs
 
 

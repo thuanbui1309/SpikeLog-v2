@@ -1,6 +1,6 @@
 # Historical BGL reproduction probe
 
-This is an optional historical diagnostic, not a prerequisite for the approved 64-run campaign. It does not
+This is an optional historical diagnostic, not a prerequisite for the approved 136-run campaign. It does not
 change the `--revision` matrix, select a favorable seed, or overwrite existing results.
 
 ```bash
@@ -63,7 +63,7 @@ bash run.sh --reproduce-legacy --attempt 2
 ```
 
 The normal revision runner retains its existing epoch resume. Do not run the full
-revision campaign as part of this diagnostic command; the approved 64-run campaign is separate.
+revision campaign as part of this diagnostic command; the approved 136-run campaign is separate.
 
 Local bounded verification uses the cached real 200,000-line BGL subset, two epochs,
 and up to eight normal plus eight anomalous test windows in an independent namespace:
