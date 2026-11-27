@@ -210,3 +210,17 @@ Batch-128 smoke evidence is local and ignored by Git:
 `results/bgl/smoke_batch128_rev_*_bs128/`. Smoke metrics are not research results.
 Full 180-run training, full-data memory testing, Spirit/Thunderbird batch-128 training,
 GPU bitwise resume equivalence and server execution remain NOT RUN locally.
+
+## Historical reproduction gate
+
+Before restarting the revision campaign, run the isolated BGL historical probe:
+
+```bash
+bash run.sh --reproduce-legacy --dry-run
+bash run.sh --reproduce-legacy
+```
+
+See [the reproduction protocol](../reproduction/README.md) for the frozen March
+source, effective seed 42, batch 64, attempt isolation and historical comparison.
+This command is separate from `--revision`. The proposed reduced 84-run campaign
+is not yet implemented; the existing revision flag still selects 180 batch128 runs.

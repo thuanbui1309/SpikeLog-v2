@@ -5,8 +5,13 @@
 set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export GENSIM_DATA_DIR="${GENSIM_DATA_DIR:-$PWD/data/gensim}"
+runner="scripts/run_variant.py"
+if [[ "${1:-}" == "--reproduce-legacy" ]]; then
+    runner="scripts/reproduce_legacy.py"
+    shift
+fi
 if command -v uv >/dev/null 2>&1; then
-    exec uv run --locked python scripts/run_variant.py "$@"
+    exec uv run --locked python "$runner" "$@"
 else
-    exec python scripts/run_variant.py "$@"
+    exec python "$runner" "$@"
 fi
