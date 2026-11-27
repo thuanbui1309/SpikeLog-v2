@@ -9,6 +9,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from src.utils.atomic import atomic_json
+
 
 def _registry_path(project_root: str, dataset: str) -> str:
     return os.path.join(project_root, "results", dataset, "registry.json")
@@ -25,8 +27,7 @@ def _load_registry(project_root: str, dataset: str) -> dict:
 def _save_registry(project_root: str, dataset: str, registry: dict):
     path = _registry_path(project_root, dataset)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(registry, f, indent=2)
+    atomic_json(registry, path)
 
 
 def get_status(project_root: str, dataset: str, variant_id: str) -> str | None:

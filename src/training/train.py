@@ -20,13 +20,17 @@ from src.data.embedding import generate_event_vectors, load_event_vectors
 from src.data.dataset import PairwiseTrainDataset, collate_train
 from src.models.factory import create_model
 from src.training.telemetry import GradientTelemetry
+from src.training.checkpoint import (
+    CHECKPOINT_NAME, load_training_state, restore_training_state,
+    save_training_state, save_weights, training_identity,
+)
 from src.utils.logger import TrainingLogger
 from src.utils.common import seed_everything, get_device
 
 log = logging.getLogger(__name__)
 
 
-def train(config: dict, project_root: str):
+def train(config: dict, project_root: str, resume: bool = True):
     """Full training pipeline for one (variant, dataset) combination."""
     ds_cfg = config["dataset"]
     data_cfg = config["data"]
@@ -39,6 +43,9 @@ def train(config: dict, project_root: str):
     output_dir = os.path.join(project_root, data_cfg["output_dir"], dataset)
     model_dir = os.path.join(project_root, "results", dataset, variant_id)
     os.makedirs(model_dir, exist_ok=True)
+    checkpoint_path = os.path.join(model_dir, CHECKPOINT_NAME)
+    if not resume and os.path.exists(checkpoint_path):
+        os.unlink(checkpoint_path)
 
     seed = config.get("seed", train_cfg.get("seed", 42))
     seed_everything(seed)
@@ -111,12 +118,27 @@ def train(config: dict, project_root: str):
             optimizer, mode="min", factor=0.5, patience=sched_patience, min_lr=min_lr
         )
 
+    state = load_training_state(model_dir, config, project_root) if resume else None
+    identity = training_identity(config, project_root)
     train_logger = TrainingLogger(model_dir, variant_id)
     best_path = os.path.join(model_dir, "best_model.pth")
 
     best_loss = float("inf")
     epochs_no_improve = 0
     nan_count = 0
+    start_epoch = 1
+    if state is not None:
+        restore_training_state(state, model, optimizer, scheduler, train_logger, best_path)
+        best_loss = state["best_loss"]
+        epochs_no_improve = state["epochs_no_improve"]
+        start_epoch = state["epoch"] + 1
+        if state["complete"]:
+            print(f"[resume] Training already complete at epoch {state['epoch']}; continuing to prediction")
+            train_logger.save_charts()
+            return best_path
+        print(f"[resume] Restored epoch {state['epoch']}; continuing at epoch {start_epoch}")
+    elif resume and os.path.exists(best_path):
+        print("[restart] Legacy best-model file has no full training state; starting at epoch 1")
 
     print(f"\n[Train] {variant_id} on {dataset}")
     print(f"  model params: {sum(p.numel() for p in model.parameters()):,}")
@@ -126,7 +148,7 @@ def train(config: dict, project_root: str):
 
     bn_freeze_epoch = train_cfg.get("bn_freeze_epoch", 0)  # 0 = never freeze
 
-    for epoch in range(1, max_epoch + 1):
+    for epoch in range(start_epoch, max_epoch + 1):
         if bn_freeze_epoch > 0 and epoch == bn_freeze_epoch + 1:
             _freeze_bn(model)
             print(f"  [BN] Froze BatchNorm layers at epoch {epoch} (using running stats)")
@@ -169,7 +191,7 @@ def train(config: dict, project_root: str):
         marker = ""
         if loss_val < best_loss:
             best_loss = loss_val
-            torch.save(model.state_dict(), best_path)
+            save_weights(model.state_dict(), best_path)
             epochs_no_improve = 0
             marker = " ✓ saved"
         else:
@@ -183,6 +205,10 @@ def train(config: dict, project_root: str):
             scheduler.step()
         else:
             scheduler.step(loss_val)
+
+        complete = epoch == max_epoch or epochs_no_improve >= patience
+        save_training_state(model_dir, identity, model, optimizer, scheduler, epoch,
+                            best_loss, epochs_no_improve, train_logger.history, complete)
 
         if epochs_no_improve >= patience:
             print(f"  [Early stop] no improvement for {patience} epochs")

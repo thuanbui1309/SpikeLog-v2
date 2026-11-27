@@ -166,7 +166,7 @@ Four public benchmarks use the parsed CSVs from [LogADEmpirical, Zenodo record 8
 templates and (for HDFS) labels. The archive is shared across datasets. The configured
 LogADEmpirical route does not download raw Loghub archives or run Drain.
 
-| Dataset | Grouping | Input size | Keep ratio for revision |
+| Dataset | Grouping | Input size | Original preferred ratio |
 |---------|----------|------------|-------------------------|
 | BGL | fixed window, 100 events | full parsed BGL, about 4.7M logs | 0.60 |
 | Spirit | fixed window, 100 events | first 5M logs | 0.50 |
@@ -180,17 +180,29 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ---
 
-## Revision runs: additional seeds and depth
+## Revision runs: RQ2, RQ6, additional seeds and depth
 
-The approved matrix is **4 datasets × 3 depths (N=2,4,6) × 3 seeds (42,1234,2026) = 36 new runs**.
-Each depth prunes after every block; each dataset keeps the ratio in the table above.
+The matrix is **180 runs**, 45 per dataset. Every configuration uses depths **2/4/6**
+and seeds **42/1234/2026**:
+
+| Purpose | Configuration per dataset/depth/seed | Runs |
+|---------|--------------------------------------|------|
+| RQ6 | BSPN + pruning, keep ratios 0.50/0.60/0.70/0.90 | 144 |
+| RQ2 | LayerNorm SDSA without pruning (`s1_spikelog_sdsa`) | 36 |
+
+All 180 runs use new `_bs128` IDs and batch size 128. Earlier batch-64 results remain
+untouched and do not count as completed runs in this new campaign.
+The preferred ratio in the dataset table controls ordering only. Pruned models prune after
+all blocks. RQ3 and the energy/mechanism-control studies are outside this extension.
+Except for batch size, source training settings are retained: BSPN up to 80 epochs/clip 1, LayerNorm
+up to 50 epochs/clip 5. These are method configurations, not a normalization-only control.
 
 ```bash
-bash run.sh --revision --dry-run          # inspect all 36; no data download or training
+bash run.sh --revision --dry-run          # inspect all 180; no data download or training
 bash setup.sh bgl --smoke                 # first 200k real rows, separate processed directory
 bash run.sh --revision --dataset bgl --smoke
 
-# Full runs, one dataset at a time (nine runs per command)
+# Full runs, one dataset at a time (45 runs per command)
 bash setup.sh bgl
 bash run.sh --revision --dataset bgl
 # Repeat with spirit, thunderbird, then hdfs after checking free space.
@@ -202,9 +214,14 @@ The initial smoke still downloads the source ZIP and real FastText vectors. Smok
 are pipeline checks, not research results. Very short prefixes can lack one class;
 training rejects empty reference pools rather than manufacturing samples.
 
-Full results use `results/<dataset>/rev_n<depth>_seed<seed>_kr<ratio>/`.
-Completed IDs are skipped when rerunning the command. Failed/interrupted runs restart
-training; there is no optimizer-state resume. `--force` explicitly reruns the selected IDs.
+Full results use `results/<dataset>/rev_n<depth>_seed<seed>_kr<ratio>_bs128/` for pruning and
+`results/<dataset>/rev_ln_n<depth>_seed<seed>_bs128/` for LayerNorm.
+Rerunning `bash run.sh --revision` skips every ID marked completed in the registry and
+resumes other direct-training runs from their last committed epoch. The checkpoint includes
+model, optimizer, scheduler, RNG, best weights and history. An interrupted epoch is repeated;
+completed training proceeds directly to prediction. Old partial runs without this new state
+restart at epoch 1. Keep the results registry and checkpoint files. Config/data mismatches
+fail explicitly. `--force` explicitly starts fresh and overwrites selected run artifacts.
 **Do not use `--pending` for this revision campaign:** it selects historical variants too.
 
 Each new run records merged config, training seed, source/data hashes, package versions,

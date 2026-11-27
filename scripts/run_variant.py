@@ -13,6 +13,7 @@ from src.utils.common import load_config, seed_everything, get_device, Profiler
 from src.data.prepare import ensure_data
 from src.utils.revision import revision_runs, configure_revision
 from src.utils.manifest import save_manifest
+from src.training.checkpoint import load_training_state
 from src.utils.registry import (
     get_status, get_pending_variants,
     mark_running, mark_completed, mark_failed,
@@ -168,7 +169,8 @@ def run_variant(
         variant_id = config["variant"]["id"]
     if dry_run:
         print(f"{dataset_name}/{variant_id}: N={config['model']['layers']} "
-              f"seed={config['seed']} rho={config['model'].get('keep_ratio')}")
+              f"seed={config['seed']} rho={config['model'].get('keep_ratio')} "
+              f"batch={config['training']['batch_size']}")
         return
     if not force and get_status(project_root, dataset_name, variant_id) == "completed":
         print(f"[skip] {dataset_name}/{variant_id} already completed")
@@ -201,6 +203,10 @@ def run_variant(
         with profiler.track("embeddings"):
             ensure_embeddings(config, project_root, dataset_name)
 
+        # Reject incompatible resume inputs before overwriting their manifest.
+        if (not force and not config.get("conversion", {}).get("enabled", False)
+                and not config.get("distillation", {}).get("enabled", False)):
+            load_training_state(model_dir, config, project_root)
         save_manifest(config, project_root, model_dir)
 
         with profiler.track("training"):
@@ -212,7 +218,7 @@ def run_variant(
                 train_distill(config, project_root)
             else:
                 from src.training.train import train
-                train(config, project_root)
+                train(config, project_root, resume=not force)
 
         with profiler.track("prediction"):
             from src.training.predict import predict
@@ -258,7 +264,7 @@ def main():
     parser.add_argument("--list", action="store_true", help="Show all variant/dataset status")
     parser.add_argument("--pending", action="store_true", help="Run all pending variants")
     parser.add_argument("--lava", action="store_true", help="Run Lava energy profiling")
-    parser.add_argument("--revision", action="store_true", help="Only the 36 approved seed/depth runs")
+    parser.add_argument("--revision", action="store_true", help="Only the 180 RQ2/RQ6 seed/depth/ratio runs")
     parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines, 2 epochs x 2 batches, 16 predictions")
     parser.add_argument("--dry-run", action="store_true", help="Print revision matrix without preparing data or training")
     args = parser.parse_args()

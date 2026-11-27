@@ -1,27 +1,43 @@
-"""The approved seed/depth matrix; historical variants remain unchanged."""
+"""RQ2/RQ6 seed/depth matrix; batch-128 IDs leave historical results untouched."""
 
 from copy import deepcopy
 
 KEEP_RATIOS = {"bgl": 0.60, "spirit": 0.50, "thunderbird": 0.90, "hdfs": 0.50}
 SEEDS = (42, 1234, 2026)
 DEPTHS = (2, 4, 6)
+REVISION_BATCH_SIZE = 128
+SWEEP_RATIOS = (0.50, 0.60, 0.70, 0.90)
 SMOKE_LINES = 200_000
 
 
 def revision_runs(dataset):
-    ratio = KEEP_RATIOS[dataset]
-    source = f"s3_kr{round(ratio * 100):03d}"
-    return [(source, depth, seed) for depth in DEPTHS for seed in SEEDS]
+    # Evaluate the previously preferred ratio first; every run now has a batch-128 ID.
+    preferred = KEEP_RATIOS[dataset]
+    ratios = (preferred, *(ratio for ratio in SWEEP_RATIOS if ratio != preferred))
+    sources = [f"s3_kr{round(ratio * 100):03d}" for ratio in ratios]
+    sources.append("s1_spikelog_sdsa")
+    return [(source, depth, seed) for source in sources for depth in DEPTHS for seed in SEEDS]
 
 
 def configure_revision(config, depth, seed, smoke=False):
     config = deepcopy(config)
-    ratio = KEEP_RATIOS[config["dataset"]["name"]]
     config["seed"] = seed
     config["training"]["seed"] = seed
     config["training"]["gradient_telemetry"] = True
-    config["model"].update(layers=depth, prune_after_layers=list(range(1, depth + 1)), keep_ratio=ratio)
-    run_id = f"rev_n{depth}_seed{seed}_kr{round(ratio * 100):03d}"
+    config["training"]["batch_size"] = REVISION_BATCH_SIZE
+    model = config["model"]
+    model["layers"] = depth
+    if model["architecture"] == "spikelog_sdsa_pruned":
+        ratio = model["keep_ratio"]
+        model["prune_after_layers"] = list(range(1, depth + 1))
+        run_id = f"rev_n{depth}_seed{seed}_kr{round(ratio * 100):03d}"
+    elif model["architecture"] == "spikelog_sdsa" and model["norm"] == "layernorm":
+        model["prune_after_layers"] = []
+        model.pop("keep_ratio", None)
+        run_id = f"rev_ln_n{depth}_seed{seed}"
+    else:
+        raise ValueError("Revision supports only the BSPN pruning sweep and unpruned LayerNorm")
+    run_id += f"_bs{REVISION_BATCH_SIZE}"
     config["variant"].update(id=run_id, name=run_id)
     config["experiment"] = {"kind": "revision", "threshold_protocol": "legacy_test_optimized"}
     if smoke:

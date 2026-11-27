@@ -4,9 +4,14 @@ Saves per-epoch metrics to JSON and renders loss/detection plots into
 results/{dataset}/{variant_id}/.
 """
 
-import json
 import os
 from datetime import datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
+
+from src.utils.atomic import atomic_json
 
 
 class TrainingLogger:
@@ -28,12 +33,11 @@ class TrainingLogger:
 
     def _save_json(self):
         path = os.path.join(self.log_dir, "training_log.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({
-                "variant_id": self.variant_id,
-                "timestamp": datetime.now().isoformat(),
-                "epochs": self.history,
-            }, f, indent=2)
+        atomic_json({
+            "variant_id": self.variant_id,
+            "timestamp": datetime.now().isoformat(),
+            "epochs": self.history,
+        }, path)
 
     def save_charts(self):
         """Generate and save training loss curve with best-loss annotation."""
