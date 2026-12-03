@@ -119,14 +119,17 @@ class RevisionTests(unittest.TestCase):
             self.assertEqual(full['training']['max_epoch'], 80)
             self.assertEqual(full['training']['batch_size'], 64)
             self.assertEqual(smoke['training']['batch_size'], 8)
+            lines = 1_000_000 if dataset == 'thunderbird' else 200_000
+            self.assertEqual(smoke['dataset']['sample_lines'], lines)
+            self.assertEqual(smoke['data']['output_dir'], f'data/smoke/{lines}')
             self.assertEqual(full['data']['n_comparisons'], 30)
 
     def test_historical_snapshot_survives_fresh_results(self):
         snapshot = json.loads((ROOT / 'reproduction/historical-seed42.json').read_text())
         rows = snapshot['runs']
-        self.assertEqual(len(rows), 20)
+        self.assertEqual(len(rows), 24)
         identities = {(r['dataset'], r['variant'], r['depth'], r['training_seed']) for r in rows}
-        sources = {'s1_spikelog_sdsa', 's3_kr050', 's3_kr060', 's3_kr070', 's3_kr090'}
+        sources = {'s2_spikelog_bspn', 's1_spikelog_sdsa', 's3_kr050', 's3_kr060', 's3_kr070', 's3_kr090'}
         self.assertEqual(identities, {(ds, source, 2, 42) for ds in KEEP_RATIOS for source in sources})
         for row in rows:
             self.assertEqual(row['batch_size'], 64)
@@ -158,11 +161,11 @@ class RevisionTests(unittest.TestCase):
             self.assertTrue(all('embeddings' not in name for name in names))
         self.assertIn('HDFS/anomaly_label.csv', required_members('hdfs'))
 
-    def test_cli_dry_run_has_exactly_136_runs(self):
+    def test_cli_dry_run_has_exactly_156_runs(self):
         result = subprocess.run([sys.executable, 'scripts/run_variant.py', '--revision', '--dry-run'],
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(result.stdout.strip().splitlines()), 136)
+        self.assertEqual(len(result.stdout.strip().splitlines()), 156)
 
     def test_invalid_cli_fails(self):
         for args in [('unknown_variant',), ('--revision', '--dataset', 'unknown'),

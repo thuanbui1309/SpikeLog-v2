@@ -103,6 +103,8 @@ class SpikeTransformerNet(nn.Module):
         v_threshold: float = 0.3,
         prune_after_layers: list[int] | None = None,
         keep_ratio: float = 0.8,
+        pruning_strategy: str = "l1",
+        pruning_seed: int = 42,
     ):
         super().__init__()
         self.input_proj = nn.Linear(emb_dim, d_model, bias=use_bias)
@@ -114,6 +116,11 @@ class SpikeTransformerNet(nn.Module):
 
         self.prune_after = set(prune_after_layers or [])
         self.pruner = TokenPruner(keep_ratio) if self.prune_after else None
+        if pruning_strategy not in ("l1", "random"):
+            raise ValueError(f"Unknown pruning strategy: {pruning_strategy}")
+        if self.prune_after and pruning_strategy == "random":
+            from src.models.random_pruning import RandomTokenPruner
+            self.pruner = RandomTokenPruner(keep_ratio, pruning_seed)
         self.d_model = d_model
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -153,6 +160,8 @@ class DualSpikeTransformer(nn.Module):
         v_threshold: float = 0.3,
         prune_after_layers: list[int] | None = None,
         keep_ratio: float = 0.8,
+        pruning_strategy: str = "l1",
+        pruning_seed: int = 42,
     ):
         super().__init__()
         self.encoder = SpikeTransformerNet(
@@ -166,6 +175,8 @@ class DualSpikeTransformer(nn.Module):
             v_threshold=v_threshold,
             prune_after_layers=prune_after_layers,
             keep_ratio=keep_ratio,
+            pruning_strategy=pruning_strategy,
+            pruning_seed=pruning_seed,
         )
         self.output_layer = nn.Linear(d_model * 2, 1)
 

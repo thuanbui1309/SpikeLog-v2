@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pathlib import Path
 from src.utils.common import load_config, seed_everything, get_device, Profiler
 from src.data.prepare import ensure_data
-from src.utils.revision import revision_runs, configure_revision
+from src.utils.revision import revision_plan, configure_revision
 from src.utils.manifest import save_manifest
 from src.training.checkpoint import load_training_state
 from src.utils.registry import (
@@ -149,6 +149,7 @@ def run_variant(
     revision: tuple | None = None,
     smoke: bool = False,
     dry_run: bool = False,
+    control_strategy: str | None = None,
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
@@ -165,7 +166,7 @@ def run_variant(
     )
 
     if revision is not None:
-        config = configure_revision(config, *revision, smoke=smoke)
+        config = configure_revision(config, *revision, smoke=smoke, strategy=control_strategy)
         variant_id = config["variant"]["id"]
     if dry_run:
         print(f"{dataset_name}/{variant_id}: N={config['model']['layers']} "
@@ -264,8 +265,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="Show all variant/dataset status")
     parser.add_argument("--pending", action="store_true", help="Run all pending variants")
     parser.add_argument("--lava", action="store_true", help="Run Lava energy profiling")
-    parser.add_argument("--revision", action="store_true", help="Only the 136 new batch64 runs; reuse 20 historical seed42 results")
-    parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines, 2 epochs x 2 batches, 16 predictions")
+    parser.add_argument("--revision", action="store_true", help="136 original batch64 jobs, then 20 N2 pruning controls")
+    parser.add_argument("--smoke", action="store_true", help="Revision smoke: 200k lines (Thunderbird1M), 2 epochs x 2 batches, 16 predictions")
     parser.add_argument("--dry-run", action="store_true", help="Print revision matrix without preparing data or training")
     args = parser.parse_args()
     if args.revision and (args.variant or args.pending or args.list or args.lava):
@@ -285,16 +286,17 @@ def main():
         datasets = all_datasets
 
     if args.revision:
+        jobs = revision_plan(datasets)
         if not args.dry_run and not args.smoke:
             historical = PROJECT_ROOT / "reproduction/historical-seed42.json"
             if not historical.is_file():
                 raise FileNotFoundError(f"Missing retained historical metrics: {historical}")
-            count = sum(len(revision_runs(ds)) for ds in datasets)
-            print(f"[revision] {count} new batch64 runs; {5 * len(datasets)} historical seed42 results retained in {historical}")
-        for ds_name, ds_path in datasets.items():
-            for source, depth, seed in revision_runs(ds_name):
-                run_variant(source, ds_name, ds_path, force=args.force,
-                            revision=(depth, seed), smoke=args.smoke, dry_run=args.dry_run)
+            print(f"[revision] {len(jobs)} batch64 jobs: original sweep, then N2 controls; "
+                  f"{6 * len(datasets)} historical seed42 results retained in {historical}")
+        for ds_name, source, depth, seed, strategy in jobs:
+            run_variant(source, ds_name, datasets[ds_name], force=args.force,
+                        revision=(depth, seed), smoke=args.smoke, dry_run=args.dry_run,
+                        control_strategy=strategy)
         return
 
     if args.list:

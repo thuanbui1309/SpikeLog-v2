@@ -16,7 +16,7 @@ from src.utils.revision import KEEP_RATIOS, configure_smoke_data
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("datasets", nargs="*", type=str.lower)
-    parser.add_argument("--smoke", action="store_true", help="Prepare a separate first-200k-line smoke subset")
+    parser.add_argument("--smoke", action="store_true", help="Prepare separate smoke data: first200k lines, Thunderbird1M")
     args = parser.parse_args()
     datasets = args.datasets or list(KEEP_RATIOS)
     if set(datasets) - KEEP_RATIOS.keys():

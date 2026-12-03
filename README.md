@@ -182,20 +182,31 @@ unless that variable is set. Datasets and outputs are git-ignored.
 
 ## Revision runs: RQ2, RQ6, additional seeds and depth
 
-The approved campaign trains **136 new runs, 34 per dataset**, at **batch 64**. Together
-with **20 retained historical N2/seed 42 results**, this provides 156 results:
+The approved campaign trains **156 new runs, 39 per dataset**, at **batch 64**. Together
+with **24 retained historical N2/seed 42 results**, this provides 180 results:
 
 | Purpose | Configuration | Historical results | New training runs |
 |---------|---------------|--------------------|-------------------|
 | RQ1/RQ6 | N2, BSPN, ratios 0.50/0.60/0.70/0.90; add seeds1234/2026 | 16 | 32 |
 | RQ2 | N2, LayerNorm without pruning; add seeds1234/2026 | 4 | 8 |
 | Depth comment | N4/N6, BSPN, all four ratios; seeds 42/1234/2026 | 0 | 96 |
-| Total | Four datasets | 20 | 136 |
+| RQ6 reference | N2, BSPN without pruning; add seeds1234/2026 | 4 | 8 |
+| Pruning control | N2, BSPN + random selection; three seeds at selected ratio | 0 | 12 |
+| Total | Four datasets | 24 | 156 |
 
 All depths sweep ratios 0.50/0.60/0.70/0.90, pruning after every block. Historical
-preferred ratios only determine run order. No deep LayerNorm runs are scheduled. RQ3 and energy/control
-studies are outside this campaign. Source training settings remain: BSPN up to80epochs,
-clip1; LayerNorm up to50epochs, clip5; dataset patience unchanged.
+preferred ratios only determine the original sweep order. All original 136 jobs run first,
+then the 20 additional controls. Random pruning uses KR **0.60 for BGL, 0.50 for HDFS,
+Spirit and Thunderbird**, selected by the observed three-seed mean F1 at N2. These are
+fixed control configurations, not a claim of validation-set selection.
+
+Random and L1 use the same s3 training recipe, changing only token selection and its
+isolated mask RNG. Random selection is uniform among nonzero tokens, retaining the same
+active-token budget as L1 for a given input. It runs during training and inference.
+The eight no-pruning jobs inherit the original s2 recipe to extend the historical BSPN
+reference. They are not a pure pruning-only ablation against s3: s2 retains up to50epochs
+and clip5, while s3 retains up to80epochs and clip1; dataset patience remains unchanged.
+No deep LayerNorm runs are scheduled. RQ3 and energy experiments remain outside this expansion.
 
 The retained metrics and original artifact hashes are tracked in
 [`reproduction/historical-seed42.json`](reproduction/historical-seed42.json), outside
@@ -206,7 +217,7 @@ These are reused historical results, not newly trained replicas.
 
 ```bash
 git pull --ff-only origin main
-bash run.sh --revision --dry-run  # exactly 136 lines, or 34 with --dataset bgl
+bash run.sh --revision --dry-run  # exactly 156 lines, or 39 with --dataset bgl
 bash run.sh --revision            # sequential; all four datasets already prepared
 
 # If data is not prepared, or storage requires one dataset at a time:
@@ -220,12 +231,17 @@ and `.venv/` when starting with an empty `results/`. New IDs end in `_bs64`, dis
 from earlier unsuffixed batch 64 and `_bs128` runs. Running the same command again skips
 completed IDs and resumes incomplete runs from the last committed epoch; a partially
 completed epoch repeats. Checkpoints include optimizer, scheduler, RNG, model and history.
-Do not use `--force` for continuation or `--pending` for this revision campaign.
+The original 136 IDs and effective configurations are unchanged. Added IDs are
+`rev_bspn_n2_seed<seed>_noprune_bs64` and
+`rev_random_n2_seed<seed>_kr<ratio>_bs64`; random mask RNG is also saved for resume.
+Do not delete existing results or use `--force` for continuation; avoid `--pending`,
+which includes historical variants outside this campaign.
 
 For bounded local pipeline checks, prepare `bash setup.sh bgl --smoke`, then run
 `bash run.sh --revision --dataset bgl --smoke`. Smoke uses separate data/results,
-batch 8, two epochs × two batches and up to 16 test samples. Its metrics are not research
-results. All 136 configurations are checked structurally; smoke does not prove convergence.
+first200k lines (Thunderbird first1M to include anomalies), batch8, two epochs × two
+batches and up to16 test samples. Its metrics are not research
+results. Smoke does not prove convergence or full-data capacity.
 
 Each new run saves effective configuration, source/data hashes, seed, package/GPU details,
 per-block gradient statistics and checkpoint state. Legacy split, MSE, padding, training-loss

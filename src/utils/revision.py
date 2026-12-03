@@ -1,8 +1,10 @@
-"""136 new batch-64 runs supplement 20 retained historical seed-42 results."""
+"""Original 136 batch-64 jobs followed by 20 matched N2 pruning controls."""
 
 from copy import deepcopy
 
 KEEP_RATIOS = {"bgl": 0.60, "spirit": 0.50, "thunderbird": 0.90, "hdfs": 0.50}
+# Selected N2 ratios; preserve the original sweep order above.
+CONTROL_RATIOS = {"bgl": 0.60, "hdfs": 0.50, "spirit": 0.50, "thunderbird": 0.50}
 SEEDS = (42, 1234, 2026)
 ADDITIONAL_SEEDS = (1234, 2026)
 DEPTHS = (2, 4, 6)
@@ -24,7 +26,21 @@ def revision_runs(dataset):
     return runs
 
 
-def configure_revision(config, depth, seed, smoke=False):
+def control_runs(dataset):
+    source = f"s3_kr{round(CONTROL_RATIOS[dataset] * 100):03d}"
+    return ([("s2_spikelog_bspn", 2, seed, "none") for seed in ADDITIONAL_SEEDS]
+            + [(source, 2, seed, "random") for seed in SEEDS])
+
+
+def revision_plan(datasets):
+    """Finish all original jobs before controls, including after interruption."""
+    datasets = tuple(datasets)
+    return ([(ds, source, depth, seed, None) for ds in datasets
+             for source, depth, seed in revision_runs(ds)]
+            + [(ds, *run) for ds in datasets for run in control_runs(ds)])
+
+
+def configure_revision(config, depth, seed, smoke=False, *, strategy=None):
     config = deepcopy(config)
     config["seed"] = seed
     config["training"]["seed"] = seed
@@ -32,19 +48,34 @@ def configure_revision(config, depth, seed, smoke=False):
     config["training"]["batch_size"] = REVISION_BATCH_SIZE
     model = config["model"]
     model["layers"] = depth
+    if strategy is not None:
+        if depth != 2 or model["norm"] != "bspn" or strategy not in ("none", "random"):
+            raise ValueError("Controls require N2 BSPN with none/random selection")
+        expected = "spikelog_sdsa_pruned" if strategy == "random" else "spikelog_sdsa"
+        if model["architecture"] != expected:
+            raise ValueError("Control source architecture does not match strategy")
     if model["architecture"] == "spikelog_sdsa_pruned":
         ratio = model["keep_ratio"]
         model["prune_after_layers"] = list(range(1, depth + 1))
         run_id = f"rev_n{depth}_seed{seed}_kr{round(ratio * 100):03d}"
+        if strategy == "random":
+            model.update(pruning_strategy="random", pruning_seed=seed)
+            run_id = f"rev_random_n{depth}_seed{seed}_kr{round(ratio * 100):03d}"
     elif model["architecture"] == "spikelog_sdsa" and model["norm"] == "layernorm":
         model["prune_after_layers"] = []
         model.pop("keep_ratio", None)
         run_id = f"rev_ln_n{depth}_seed{seed}"
+    elif strategy == "none":
+        model["prune_after_layers"] = []
+        model.pop("keep_ratio", None)
+        run_id = f"rev_bspn_n{depth}_seed{seed}_noprune"
     else:
         raise ValueError("Revision supports only the BSPN pruning sweep and unpruned LayerNorm")
     run_id += f"_bs{REVISION_BATCH_SIZE}"
     config["variant"].update(id=run_id, name=run_id)
     config["experiment"] = {"kind": "revision", "threshold_protocol": "legacy_test_optimized"}
+    if strategy is not None:
+        config["experiment"]["control_strategy"] = strategy
     if smoke:
         configure_smoke_data(config)
         config["variant"]["id"] = "smoke_" + run_id
@@ -56,6 +87,8 @@ def configure_revision(config, depth, seed, smoke=False):
 
 
 def configure_smoke_data(config):
-    config["data"]["output_dir"] = f"data/smoke/{SMOKE_LINES}"
+    # Thunderbird first anomaly is after line439k; 200k leaves an empty train pool.
+    lines = 1_000_000 if config["dataset"]["name"] == "thunderbird" else SMOKE_LINES
+    config["data"]["output_dir"] = f"data/smoke/{lines}"
     config["data"]["raw_dir"] = "data/smoke/raw"
-    config["dataset"]["sample_lines"] = SMOKE_LINES
+    config["dataset"]["sample_lines"] = lines

@@ -1,5 +1,5 @@
 {
-  "purpose": "Retained historical N2 seed42 results; combine with 136 fresh runs for the approved 156-result revision.",
+  "purpose": "Retain 24 historical N2/seed42 results while training 156 new batch64 revision jobs, including pruning controls.",
   "limitations": [
     "Seed42 follows historical code behavior; original checkpoints lack immutable seed manifests.",
     "Historical metrics are reused, not newly trained or a claim of bitwise training reproduction.",
@@ -604,6 +604,126 @@
         "training_log.json": "4ce62c256c0578e5640a7b263359d873ea71cf816e5bc650e567ef0943d33b72",
         "scores.npz": "09698bdec9dc1096e9fd210965e83c0c707cc7948d9fe013f6e639e5607349a7",
         "best_model.pth": "87fa44b2f8c94f8902f97f9768f5f072e33c093bbd1276efc7c1533e39ca58e8"
+      }
+    },
+    {
+      "dataset": "bgl",
+      "variant": "s2_spikelog_bspn",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.6936466492602262,
+        "recall": 0.9755201958384333,
+        "f1": 0.8107833163784334,
+        "specificity": 0.9591173054587688,
+        "threshold": 3.7166465107520024,
+        "n_test": 9427,
+        "n_anomaly": 817,
+        "TP": 797,
+        "TN": 8258,
+        "FP": 352,
+        "FN": 20
+      },
+      "original_artifact_path": "results/bgl/s2_spikelog_bspn",
+      "artifact_sha256": {
+        "detection_results.json": "f7d79e4d7c088ae72a31ac03540e9fb1c5f386452838663b90ba5e1adc0d4d1d",
+        "training_log.json": "ca279284d60aeb822efa2d3d2fd81cc8b85496ddd3268ce942d3bfcdf815d672",
+        "scores.npz": "8d8538bf5d2f80953758d6fbd3e9475de98a985f0af02a3ad6fbb7e38eb453cb",
+        "best_model.pth": "53d1cd1a28fe272641a48a5cfd9342660969157f769cce421b3744e33cda286c"
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "variant": "s2_spikelog_bspn",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.962043795620438,
+        "recall": 0.6168486739469579,
+        "f1": 0.7517110266159696,
+        "specificity": 0.99920100795919,
+        "threshold": 3.913563572581689,
+        "n_test": 100828,
+        "n_anomaly": 3205,
+        "TP": 1977,
+        "TN": 97545,
+        "FP": 78,
+        "FN": 1228
+      },
+      "original_artifact_path": "results/hdfs/s2_spikelog_bspn",
+      "artifact_sha256": {
+        "detection_results.json": "28894c9f413ad996695ce7f86b6fb6bae746335dd3a705bac9160cd763702277",
+        "training_log.json": "81d46fb8e8132ff8c70dce07bbc609e0813fead40b619f8e14312299b1bf7757",
+        "scores.npz": "916d4362971b1149f6aef137e2f0a5263e61d6ef5bd37d4ad973db0afa058b72",
+        "best_model.pth": "f7f5232d949cbebcfc8a21f2a33b8db2973c409c5a55a36f4e0025c139a6318f"
+      }
+    },
+    {
+      "dataset": "spirit",
+      "variant": "s2_spikelog_bspn",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.8542857142857143,
+        "recall": 0.8641618497109826,
+        "f1": 0.8591954022988506,
+        "specificity": 0.9947172156619019,
+        "threshold": 2.1118865306652967,
+        "n_test": 10000,
+        "n_anomaly": 346,
+        "TP": 299,
+        "TN": 9603,
+        "FP": 51,
+        "FN": 47
+      },
+      "original_artifact_path": "results/spirit/s2_spikelog_bspn",
+      "artifact_sha256": {
+        "detection_results.json": "02624f8a6f06db5d793b879de9ba0ea2c8b040bacc5a50e4705fb33bdf58e23b",
+        "training_log.json": "7b68df9f56570c18471a776bc9a84665649205630b9402455b77457a7f1415ae",
+        "scores.npz": "03f841ec2bf638a8b853978db2c0587102e5477e388c8780d6c9a97214c56e44",
+        "best_model.pth": "f3c26b13c5cc636787bcc9fb9f7c408d9c0f2331ba016ad8d4d07f4f17162adf"
+      }
+    },
+    {
+      "dataset": "thunderbird",
+      "variant": "s2_spikelog_bspn",
+      "depth": 2,
+      "training_seed": 42,
+      "seed_provenance": "inferred_from_historical_training_code_default_not_embedded_in_checkpoint",
+      "batch_size": 64,
+      "keep_ratio": null,
+      "normalization": "bspn",
+      "metrics": {
+        "precision": 0.8846153846153846,
+        "recall": 0.8518518518518519,
+        "f1": 0.8679245283018868,
+        "specificity": 0.9998491856022521,
+        "threshold": 5.864547866073685,
+        "n_test": 19919,
+        "n_anomaly": 27,
+        "TP": 23,
+        "TN": 19889,
+        "FP": 3,
+        "FN": 4
+      },
+      "original_artifact_path": "results/thunderbird/s2_spikelog_bspn",
+      "artifact_sha256": {
+        "detection_results.json": "fef7005c906b483e183862d9accb557ea2e6e5eacabe39b5313dec40d6918db6",
+        "training_log.json": "f08a120bfb7d2ef41452a1daf3ae07d1ff7949c1ff6b5e8e82cfb6e88c278419",
+        "scores.npz": "c37d025cd57937c09aab10ca3a2ed104364140aa2065bc74aea71823cbfc9467",
+        "best_model.pth": "bafb5fdd11180b0f74ec2539ca69ec87fc60ba22569da9b7c053dfd0d7b2dbe9"
       }
     }
   ]

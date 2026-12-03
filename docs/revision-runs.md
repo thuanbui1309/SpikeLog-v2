@@ -1,29 +1,55 @@
-# Revision campaign: 136 new runs + 20 historical results
+# Revision campaign: 156 new runs + 24 historical results
 
 ## Approved scope
 
-Four datasets, batch 64, training seeds 42/1234/2026. Each dataset has 34 new runs:
+Four datasets, batch 64, training seeds 42/1234/2026. Each dataset has 39 new runs:
 
 | Research purpose | Configuration | Reused seed 42 | New runs |
 |------------------|---------------|---------------|----------|
 | RQ1/RQ6 | N2 BSPN, ratios 0.50/0.60/0.70/0.90; add 1234/2026 | 16 | 32 |
 | RQ2 | N2 LayerNorm without pruning; add 1234/2026 | 4 | 8 |
 | Depth comment | N4/N6 BSPN, all four ratios, all three seeds | 0 | 96 |
-| Total across four datasets | | 20 | 136 |
+| RQ6 reference | N2 BSPN without pruning; add 1234/2026 | 4 | 8 |
+| Pruning control | N2 BSPN random pruning; matched ratio, all three seeds | 0 | 12 |
+| Total across four datasets | | 24 | 156 |
 
 Every depth sweeps ratios 0.50/0.60/0.70/0.90. Historical preferred ratios only
 determine execution order. Compare ratios using the three-seed mean at each dataset
 and depth, retaining all seed results. Pruning is applied after every block. RQ1 headline results are a subset of RQ6; they add no training runs.
-RQ3, energy/overhead and pruning-mechanism controls remain unchanged/deferred. There is
+RQ3 and energy experiments remain unchanged/deferred. There is
 no deeper LayerNorm control, so these runs alone do not establish causal superiority of
 BSPN gradient stability over LayerNorm at depth 4/6.
 
-Each run starts from its original s3 pruning YAML or s1 LayerNorm YAML. Variant settings
-still override dataset settings. BSPN max_epoch 80 / clip 1 and LayerNorm max_epoch 50 / clip 5
-are retained, along with LR, optimizer and dataset patience. Batch 64 is restored.
-These method configurations are not a normalization-only ablation.
+The original 136 jobs retain their IDs, configurations and execution order. The 20
+controls are appended **after all four datasets' original jobs**, including on restart.
+With `--dataset`, the selected dataset's 34 original jobs precede its five controls.
 
-## Start fresh on the server
+| Dataset | Depth | Random keep ratio | No-pruning seeds | Random seeds |
+|---------|-------|-------------------|------------------|--------------|
+| BGL | 2 | 0.60 | 1234, 2026 | 42, 1234, 2026 |
+| HDFS | 2 | 0.50 | 1234, 2026 | 42, 1234, 2026 |
+| Spirit | 2 | 0.50 | 1234, 2026 | 42, 1234, 2026 |
+| Thunderbird | 2 | 0.50 | 1234, 2026 | 42, 1234, 2026 |
+
+These ratios were selected by observed three-seed mean F1 at N2; this is not a
+validation-set selection claim. Keep ratios are fixed in the control plan. Thunderbird's
+historical sweep order remains 0.90 first; its new random control uses 0.50.
+
+Random controls inherit the corresponding s3 L1 recipe: architecture, initialization
+seed, data, pruning locations, optimizer, schedule, clipping and detection protocol.
+Only token selection changes. Random pruning operates in both training and inference,
+with K=max(1,floor(T*ratio)) dense positions retained. Nonzero positions are sampled
+uniformly before filling any zero slots, matching L1's active-token budget on the same
+input rather than wasting random selections on padding. Mask RNG is independent of
+model/data/reference RNG, uses separate train/eval streams and is saved in checkpoints.
+
+No-pruning controls inherit the original s2 BSPN recipe and extend its historical seed42
+reference. They are not a pure pruning-only ablation against s3: s2 retains max_epoch50 /
+clip5, while s3 retains max_epoch80 / clip1. LayerNorm retains its original s1 recipe.
+Variant settings still override dataset settings; dataset patience and other hyperparameters
+remain unchanged. Interpret the reference comparison at the method-configuration level.
+
+## Continue on the server
 
 ```bash
 git pull --ff-only origin main
@@ -31,8 +57,8 @@ bash run.sh --revision --dry-run
 bash run.sh --revision
 ```
 
-The preview prints exactly 136 full-run lines. `--dataset bgl` restricts both preview and
-execution to 34 runs; the same applies to the other three datasets. Execution is sequential.
+The preview prints exactly 156 full-run lines. `--dataset bgl` restricts both preview and
+execution to 39 runs; the same applies to the other three datasets. Execution is sequential.
 Use a persistent terminal session such as tmux when disconnecting SSH.
 
 If setup previously completed and `data/` and `.venv/` remain intact, setup is unnecessary.
@@ -40,13 +66,15 @@ For missing data, run `bash setup.sh <dataset>` before that dataset's revision c
 The wrappers use uv and the locked environment; the pip fallback does not provide the
 same lockfile guarantee.
 
-The user-approved fresh start may remove old **server** `results/`. New results are
-created automatically. Scripts do not delete results or data themselves. The 20 retained
-historical metrics and artifact hashes are tracked outside results in
-`reproduction/historical-seed42.json`; pulling the updated repository provides them on
-an empty server output tree. This snapshot contains metrics, not all historical weights
-or logs. Full original artifacts remain in the research backup. The separately bundled
-BGL checkpoint is available for optional diagnostics.
+**Keep existing `results/`.** Stop the current runner before pulling and restart one
+runner with the same command. Completed original jobs skip; an incomplete job resumes
+from its last committed epoch. The controls run after the remaining original jobs.
+No setup rerun is needed when processed data and event vectors are intact.
+
+The 24 retained historical metrics and artifact hashes are tracked outside results in
+`reproduction/historical-seed42.json`. The snapshot contains metrics, not all historical
+weights or logs. Full original artifacts remain in the research backup. This expansion
+adds four s2 BSPN no-pruning records; it does not change the original 20 records.
 
 Historical seed 42 is inferred from the pre-fix code's `training.seed` fallback 42; the
 original root YAML 1234 did not set this field. Original checkpoints do not embed a seed
@@ -58,9 +86,11 @@ deviation, identifying the historical contribution.
 
 New pruned IDs: `rev_n<depth>_seed<seed>_kr<ratio>_bs64`.
 New LayerNorm IDs: `rev_ln_n2_seed<seed>_bs64`.
-Old unsuffixed and `_bs128` outputs are separate and never count as these new 136 runs.
-No N2/seed 42 training jobs are generated, even with an empty registry; they are covered
-by the historical snapshot. This is matrix design, not a hardcoded completed-run count.
+New no-pruning BSPN IDs: `rev_bspn_n2_seed<seed>_noprune_bs64`.
+New random IDs: `rev_random_n2_seed<seed>_kr<ratio>_bs64`.
+Old unsuffixed and `_bs128` outputs do not count as these 156 jobs. Historical N2/seed42
+L1, LayerNorm and no-pruning BSPN are reused; random pruning trains all three seeds.
+This is matrix design, not a hardcoded completed-run count.
 
 Rerun the same command after an interruption:
 
@@ -70,13 +100,13 @@ bash run.sh --revision
 
 - Completed registry ID: skip training and prediction.
 - Incomplete run with `last_training_state.pt`: restore model, optimizer, scheduler,
-  RNG, best weights and history from the last committed epoch.
+  RNG (including random masks), best weights and history from the last committed epoch.
 - Interrupted mid-epoch: repeat that epoch; retain earlier completed epochs.
 - Training complete but prediction incomplete: continue to prediction.
 - Partial weights without full training state: restart that run from epoch 1 explicitly.
 - Incompatible config/data or corrupt training state: fail instead of silently resuming.
 
-Keep registry, checkpoint, manifests, effective config and data after the fresh start.
+Keep registry, checkpoint, manifests, effective config and data when continuing.
 Removing results later removes resume progress. Use `--force` only for an intentional
 restart; it overwrites selected outputs. Do not use `--pending`, which also selects old
 historical variants. Run only one process against a given results directory.
@@ -98,25 +128,23 @@ protocol still selects checkpoints by training loss and thresholds using test la
 ## Verification and optional diagnostics
 
 Smoke command: `bash run.sh --revision --dataset bgl --smoke` after
-`bash setup.sh bgl --smoke`. It uses separate first 200k-line data, two epochs × two batches,
+`bash setup.sh bgl --smoke`. It uses separate first200k-line data (Thunderbird first1M to include training anomalies),
+two epochs × two batches,
 batch 8, two references and up to 16 test samples. It tests execution, not convergence or
-full-data capacity. Full training on the 136-run campaign remains server work.
+full-data capacity. Full training remains server work.
 
-The previous 64-job campaign is a subset of this 136-job campaign: all existing IDs
-and effective configurations remain unchanged, so completed jobs skip and incomplete
-jobs resume. The expansion adds 72 jobs, or 18 per dataset. The historical snapshot
-continues to contribute 20 results, giving 156 total results.
+The regression suite checks all 156 unique jobs, exact preservation of the original 136
+configurations, global append order, 24 historical records, control recipe matching,
+completion skips, random token budgets/gradients, independent RNG streams and checkpoint
+restoration. An interrupted random-backbone training run is compared with continuous
+training with both zero and two DataLoader workers. Smoke outputs have separate IDs and
+must not be reported as research measurements.
 
-Verification: 24 regression tests PASS; preview lists 136 jobs. All 64 prior effective
-configurations match exactly. BGL smoke completed the 18 added jobs and skipped the
-16 existing jobs; all 34 artifact sets have finite losses, gradients and scores. All
-80 historical artifact hashes remain unchanged. Other datasets were checked structurally;
-full campaign training remains NOT RUN locally.
-
-The older matrix was 180 batch 128 runs. That selection is superseded. Its earlier smoke
-checks are historical evidence only. Current tests verify 136 unique new jobs, absence of
-N2/seed 42 retraining, exact RQ/depth coverage, 20 retained metrics, skip/resume behavior and
-smoke isolation. See the project action log for prior verification history.
+Verified locally for this expansion: 30 regression tests PASS; shell preview156 jobs;
+all20 added configurations completed GPU train/predict smoke (two epochs × two batches),
+with finite loss, per-block gradients, metrics and scores. All20 completed jobs skip on
+rerun, and prediction retries for all12 random models reproduce identical scores/metrics.
+These checks establish bounded execution and resume behavior, not full-data convergence.
 
 The [historical reproduction probe](../reproduction/README.md) is optional diagnosis,
 not a gate before retraining. Original BGL checkpoint inference was locally verified to

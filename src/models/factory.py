@@ -51,4 +51,6 @@ def _create_spike_transformer(cfg: dict, arch: str) -> nn.Module:
         v_threshold=cfg.get("v_threshold", 0.3),
         prune_after_layers=prune_after,
         keep_ratio=cfg.get("keep_ratio", 0.8),
+        pruning_strategy=cfg.get("pruning_strategy", "l1"),
+        pruning_seed=cfg.get("pruning_seed", 42),
     )
