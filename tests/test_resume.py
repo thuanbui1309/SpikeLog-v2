@@ -122,6 +122,18 @@ class ResumeTests(unittest.TestCase):
         with patch.object(training, 'create_model', create_model):
             self.test_interrupted_epoch_matches_continuous_with_zero_and_two_workers()
 
+    def test_context_backbone_resume_matches_continuous(self):
+        from src.models.factory import create_model
+
+        self.config['model'] = {
+            'architecture': 'spikelog_sdsa_pruned', 'embedding_dim': 3,
+            'hidden': 8, 'layers': 2, 'attn_heads': 2, 'norm': 'bspn',
+            'prune_after_layers': [1, 2], 'keep_ratio': 0.5,
+            'pruning_strategy': 'context_l1',
+        }
+        with patch.object(training, 'create_model', create_model):
+            self.test_interrupted_epoch_matches_continuous_with_zero_and_two_workers()
+
     def test_complete_skips_training_and_force_restarts(self):
         training.train(self.config, str(self.root))
         with patch.object(training, '_train_epoch', side_effect=AssertionError('must skip')):

@@ -175,3 +175,43 @@ The script stops if dynamic prediction fails to reproduce archived scores exactl
 or if actual input/reference traces differ between strategies. Add `--repeat-fixed`
 to verify exact fixed-mode replay (nine predictions total). `--smoke` uses existing
 smoke artifacts only; its metrics are not research results.
+
+## Context-aware L1 Spirit pilot
+
+Approved scope: three new full training runs, Spirit only, N=2, KR=0.50,
+seeds 42/1234/2026, batch64. This pilot is separate from the 156-job revision.
+
+```bash
+bash run.sh --spirit-pruning-pilot --dry-run
+bash run.sh --spirit-pruning-pilot --smoke
+bash run.sh --spirit-pruning-pilot
+```
+
+The full command writes `results/spirit/pilot_context_l1_n2_seed<seed>_kr050_bs64/`.
+Rerunning it skips completed jobs and resumes interrupted jobs from the last saved
+epoch. Smoke outputs have a separate `smoke_` prefix and use 2 epochs x 2 batches.
+There is no force option in this pilot launcher; existing results are preserved.
+
+Only selection changes: for the post-block tensor x, count M nonzero token vectors
+and rank by `||M*x_i - sum_j(x_j)||_1`, excluding zero positions from priority.
+This equals M times mean-centered L1 in exact arithmetic. K still uses padded
+length, exactly as in the existing L1/random recipes; if M<K, only M nonzero tokens
+can survive. No persistent token mask or architectural change is introduced.
+Pruning remains after each complete SDSA block, during training and inference.
+No extra trainable parameters or RNG draws are introduced. Scoring costs O(BTD)
+plus existing Top-K and adds accumulation, multiplication and subtraction. Float
+scoring is not proof of integer deployment or energy savings.
+
+The recipe inherits the existing `s3_kr050` revision configuration: 80 epochs maximum,
+patience20, Adam/LR schedule/gradient clipping, checkpoint selection, references,
+data and legacy test-label threshold optimization remain unchanged. All three
+seeds are reported; this is exploratory because Spirit test results are already
+known. Assess recall and F1 recovery for seeds1234/2026, regression at seed42, and
+mean F1 against both original random and unpruned BSPN. No recovery is guaranteed.
+Only a successful pilot justifies a separately approved broader experiment.
+
+Local verification: three Spirit smoke runs passed (2 epochs x 2 batches, 16 test
+samples each), with finite loss/gradients/scores. Completed-run skipping and
+interrupted-training resume were tested. Existing 141 Spirit artifact hashes were
+unchanged, and the original revision matrix still contains 156 jobs. These smoke
+metrics are technical checks only. Full pilot training has not been run locally.

@@ -150,6 +150,7 @@ def run_variant(
     smoke: bool = False,
     dry_run: bool = False,
     control_strategy: str | None = None,
+    pilot_seed: int | None = None,
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
@@ -165,6 +166,12 @@ def run_variant(
         str(dataset_path),
     )
 
+    if pilot_seed is not None:
+        if revision is not None or control_strategy is not None or force or run_lava:
+            raise ValueError("Pilot cannot be combined with revision, controls, force or Lava")
+        from src.utils.context_pilot import configure_context_pilot
+        config = configure_context_pilot(config, pilot_seed, smoke=smoke)
+        variant_id = config["variant"]["id"]
     if revision is not None:
         config = configure_revision(config, *revision, smoke=smoke, strategy=control_strategy)
         variant_id = config["variant"]["id"]

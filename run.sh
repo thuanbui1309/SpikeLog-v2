@@ -9,6 +9,9 @@ runner="scripts/run_variant.py"
 if [[ "${1:-}" == "--reproduce-legacy" ]]; then
     runner="scripts/reproduce_legacy.py"
     shift
+elif [[ "${1:-}" == "--spirit-pruning-pilot" ]]; then
+    runner="scripts/run_context_pilot.py"
+    shift
 fi
 if command -v uv >/dev/null 2>&1; then
     exec uv run --locked python "$runner" "$@"
