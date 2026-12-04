@@ -260,3 +260,43 @@ runs with finite loss/gradients/metrics, and completed-job skipping. All1,432
 pre-existing non-registry result files retained their hashes. Independent source
 review found no blockers. Full training has not been run locally; smoke metrics
 are not research evidence. Technical record: `results/n4-controls-smoke-verification.json`.
+
+
+## Hybrid Context-Random Spirit pilot
+
+Approved follow-up: exactly three new runs, Spirit N=2, KR=0.50, batch64,
+seeds42/1234/2026. The context allocation is fixed at floor(K/2), with the
+remaining K-floor(K/2) positions sampled uniformly without replacement from
+unselected active tokens, filling zero slots only if necessary under legacy K.
+The score is the same `||M*x_i-sum_j(x_j)||_1` as the context-L1 pilot. Exactly K
+unique positions are selected; only min(K,M) can be nonzero. No persistent mask,
+additional parameters or tunable allocation is introduced. Two Top-K operations
+and contextual reductions add scoring overhead; no energy improvement is claimed.
+
+```bash
+bash run.sh --spirit-hybrid-pilot --dry-run
+bash run.sh --spirit-hybrid-pilot --smoke
+bash run.sh --spirit-hybrid-pilot
+```
+
+Full results use `pilot_hybrid_context_random_n2_seed<seed>_kr050_bs64` under
+`results/spirit/`. Smoke IDs are separately prefixed. Completed jobs skip and
+interrupted jobs resume; the launcher exposes no force option. Neither the
+36 N4 controls nor the earlier three context runs are launched by this command.
+
+Random selection is active in training and inference, with the existing random
+baseline's independent CPU generators: training seed s, evaluation seed s+1,
+and RNG states saved with the checkpoint. Global data/reference RNG is untouched.
+Every other training/data/evaluation setting is inherited unchanged from the
+context pilot (maximum80 epochs, patience20, clip1, legacy test-label threshold
+optimization). This is exploratory, not a confirmatory test or evidence of BSPN
+quantization-error compensation. Report all seeds, recall/F1 changes, precision
+trade-offs and comparison with original random/no-pruning; do not expand the
+search or tune the allocation without approval.
+
+Local verification: 35 unit/regression tests PASS, including continuous versus
+interrupted/resumed hybrid backbone training. All3 Spirit smoke runs passed
+(2 epochs x 2 batches, 16 test samples), with finite loss/gradients/metrics. All261
+pre-existing Spirit non-registry artifacts retained their hashes. Completed-run
+skipping was checked. No full pilot training was run locally; smoke metrics are
+not research evidence. Record: `results/hybrid-pilot-smoke-verification.json`.

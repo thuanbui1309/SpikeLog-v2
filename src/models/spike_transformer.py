@@ -116,7 +116,7 @@ class SpikeTransformerNet(nn.Module):
 
         self.prune_after = set(prune_after_layers or [])
         self.pruner = TokenPruner(keep_ratio) if self.prune_after else None
-        if pruning_strategy not in ("l1", "random", "context_l1"):
+        if pruning_strategy not in ("l1", "random", "context_l1", "hybrid_context_random"):
             raise ValueError(f"Unknown pruning strategy: {pruning_strategy}")
         if self.prune_after and pruning_strategy == "random":
             from src.models.random_pruning import RandomTokenPruner
@@ -124,6 +124,9 @@ class SpikeTransformerNet(nn.Module):
         if self.prune_after and pruning_strategy == "context_l1":
             from src.models.context_pruning import ContextL1TokenPruner
             self.pruner = ContextL1TokenPruner(keep_ratio)
+        if self.prune_after and pruning_strategy == "hybrid_context_random":
+            from src.models.hybrid_pruning import HybridContextRandomPruner
+            self.pruner = HybridContextRandomPruner(keep_ratio, pruning_seed)
         self.d_model = d_model
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:

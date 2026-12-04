@@ -12,6 +12,10 @@ if [[ "${1:-}" == "--reproduce-legacy" ]]; then
 elif [[ "${1:-}" == "--depth4-controls" ]]; then
     runner="scripts/run_depth4_controls.py"
     shift
+elif [[ "${1:-}" == "--spirit-hybrid-pilot" ]]; then
+    runner="scripts/run_context_pilot.py"
+    shift
+    set -- --hybrid "$@"
 elif [[ "${1:-}" == "--spirit-pruning-pilot" ]]; then
     runner="scripts/run_context_pilot.py"
     shift

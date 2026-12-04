@@ -152,6 +152,7 @@ def run_variant(
     control_strategy: str | None = None,
     pilot_seed: int | None = None,
     depth4_control: tuple | None = None,
+    pilot_strategy: str = "context_l1",
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
@@ -167,6 +168,10 @@ def run_variant(
         str(dataset_path),
     )
 
+    if pilot_strategy not in ("context_l1", "hybrid_context_random"):
+        raise ValueError("Unknown Spirit pilot strategy")
+    if pilot_strategy != "context_l1" and pilot_seed is None:
+        raise ValueError("Hybrid strategy requires the Spirit pilot")
     if depth4_control is not None:
         if (revision is not None or control_strategy is not None
                 or pilot_seed is not None or force or run_lava):
@@ -178,7 +183,11 @@ def run_variant(
         if revision is not None or control_strategy is not None or force or run_lava:
             raise ValueError("Pilot cannot be combined with revision, controls, force or Lava")
         from src.utils.context_pilot import configure_context_pilot
-        config = configure_context_pilot(config, pilot_seed, smoke=smoke)
+        if pilot_strategy == "hybrid_context_random":
+            from src.utils.hybrid_pilot import configure_hybrid_pilot
+            config = configure_hybrid_pilot(config, pilot_seed, smoke=smoke)
+        else:
+            config = configure_context_pilot(config, pilot_seed, smoke=smoke)
         variant_id = config["variant"]["id"]
     if revision is not None:
         config = configure_revision(config, *revision, smoke=smoke, strategy=control_strategy)
