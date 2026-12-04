@@ -9,6 +9,9 @@ runner="scripts/run_variant.py"
 if [[ "${1:-}" == "--reproduce-legacy" ]]; then
     runner="scripts/reproduce_legacy.py"
     shift
+elif [[ "${1:-}" == "--monitor-runs" ]]; then
+    runner="scripts/monitor_runs.py"
+    shift
 elif [[ "${1:-}" == "--report-results" ]]; then
     runner="scripts/report_results.py"
     shift

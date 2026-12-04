@@ -261,6 +261,7 @@ Stop any old runner before switching to the parallel launcher.
 
 ```bash
 bash run.sh --depth4-controls --workers 3  # configurable; use 1 for sequential
+bash run.sh --monitor-runs               # live worker epochs/batches; refresh every 2s
 bash run.sh --report-results             # all available full results + N4 status
 bash run.sh --report-results --scope n4   # N4 controls + existing N4 L1 sweep
 bash run.sh --report-results | tee "results-report-$(date +%Y%m%d_%H%M%S).txt"

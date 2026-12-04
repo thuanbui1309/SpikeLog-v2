@@ -334,7 +334,9 @@ the cause, then rerun the same command. Locks release on exit, even after a cras
 never delete a lock file while its process is active.
 
 Each run keeps `run.log`; `launcher.log` also captures worker startup/errors.
-The parent terminal prints start/exit/skip and dataset completion events. Worker
+The parent terminal prints start/exit/skip, dataset completion events and a
+per-worker progress snapshot every five seconds (epoch/batch, loss, best loss,
+LR, rate/ETA as available in logs). Worker
 count is a fixed upper bound, not a VRAM/RAM availability guarantee; no automatic
 resource admission or speedup claim is made. Lower `--workers` after an OOM.
 Per-process RNG and original checkpoint identities/configurations are unchanged.
@@ -364,3 +366,49 @@ logs/report are under `/tmp/spikelog-parallel-*`. Full training, server resource
 capacity/speedup and server deployment are NOT RUN. User accepted the handoff
 and requested server continuation commands; publish the verified change on main
 for a fast-forward pull before restarting the queue.
+
+
+## Live worker monitor
+
+The first parallel launcher redirected worker output to files but did not display
+ongoing epoch/batch progress in the parent terminal. The monitoring fix restores
+five-second per-worker progress snapshots there, without changing training or
+checkpoint configuration. Newly launched parent queues use this automatically.
+
+To monitor an already-running queue, open a second terminal/tmux window; do not
+interrupt training. After pulling the monitoring update, run:
+
+```bash
+bash run.sh --monitor-runs
+# Optional controls:
+bash run.sh --monitor-runs --dataset spirit --interval 3
+bash run.sh --monitor-runs --once  # one snapshot suitable for copying
+bash run.sh --monitor-runs --no-clear  # append snapshots to terminal history
+```
+
+This separate CLI reads existing run locks, registry, bounded log tails and
+training history. It works with workers started before this monitoring update;
+no restart is needed. Ctrl+C in the monitor stops only the monitor. Ctrl+C in the
+training queue terminal still stops training workers. The display follows newly
+started runs and datasets automatically, shows all active N4 runs, per-dataset
+completed counts, current phase, epoch/batch progress, batch-average loss, last
+logged epoch loss/best/LR, throughput/ETA reported by tqdm, and log freshness.
+Batch/scoring ETA is not a full-run/campaign completion estimate. A stale log is
+not proof of a stalled process. Last logged epoch is not guaranteed to be committed
+in the resume checkpoint yet. Invalid/in-progress history JSON is tolerated and
+retried on the next refresh. Smoke is excluded unless `--smoke` is given.
+
+The separate complete-results report remains available with `--report-results`.
+No model weights, training code, RNG, configuration, evaluation or artifacts are
+modified by the monitor. Lock inspection reads Linux `/proc/locks` without taking
+an ownership lock, avoiding interference with a new worker acquiring its lock.
+The monitor must share the workers' PID namespace and have access to `/proc/locks`.
+
+Local verification: 33 targeted tests PASS, including real three-process live
+output, log/epoch/scoring parsing, bounded current-invocation reads, no-lock
+inspection, read-only snapshots, queue lifecycle and checkpoint/config regression.
+The supplied real server log parsed epoch11/80, batch519/625 and its preceding
+best-loss/LR correctly. Syntax/lint/diff checks and independent review PASS.
+No full training rerun was needed: training/evaluation/model code is unchanged.
+Publish this monitoring fix to the existing main branch for server use; existing
+training can continue while the separate monitor starts in another terminal.

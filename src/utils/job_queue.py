@@ -4,6 +4,10 @@ import signal
 import subprocess
 import time
 from collections import deque
+from datetime import datetime
+from pathlib import Path
+
+from src.utils.live_progress import progress_lines
 
 
 def stop_children(active, grace_seconds=15):
@@ -36,12 +40,16 @@ def run_jobs(jobs, workers):
     if workers < 1:
         raise ValueError('workers must be positive')
     pending, active, failures = deque(jobs), [], []
+    offsets = {}
+    next_progress = time.monotonic() + 5
     try:
         while pending or active:
             while pending and len(active) < workers and not failures:
                 name, command, output = pending.popleft()
                 output.parent.mkdir(parents=True, exist_ok=True)
+                offset = output.stat().st_size if output.exists() else 0
                 handle = output.open('a', buffering=1)
+                handle.write(f'\n[worker invocation] {datetime.now().isoformat()} workers={workers}\n')
                 try:
                     process = subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT,
                                                start_new_session=True)
@@ -49,6 +57,7 @@ def run_jobs(jobs, workers):
                     handle.close()
                     raise
                 active.append((process, name, handle))
+                offsets[process.pid] = offset
                 print(f'[start] {name} pid={process.pid}; output={output}', flush=True)
             for item in list(active):
                 process, name, handle = item
@@ -56,11 +65,24 @@ def run_jobs(jobs, workers):
                 if code is not None:
                     handle.close()
                     active.remove(item)
+                    offsets.pop(process.pid, None)
                     print(f'[exit {code}] {name}', flush=True)
                     if code:
                         failures.append(name)
             if failures and not active:
                 raise RuntimeError('Queue stopped; inspect launcher.log for: ' + ', '.join(failures))
+            if active and time.monotonic() >= next_progress:
+                print(f'[live] active={len(active)} queued={len(pending)}', flush=True)
+                for process, name, handle in active:
+                    path = Path(handle.name)
+                    try:
+                        lines = progress_lines(name, path, pid=process.pid,
+                                               offset=offsets[process.pid],
+                                               history_path=path.parent / 'training_log.json')
+                        print('\n'.join(lines), flush=True)
+                    except OSError as exc:
+                        print(f'[monitor unavailable] {name}: {exc}', flush=True)
+                next_progress = time.monotonic() + 5
             if active:
                 time.sleep(.2)
     except BaseException:
