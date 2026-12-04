@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.utils.depth4_controls import N4_RATIOS, control_id, depth4_control_plan
 from src.utils.live_progress import progress_lines
+from src.utils.live_screen import live_screen
 from src.utils.result_report import read_json
 from src.utils.run_lock import is_locked
 
@@ -75,13 +76,12 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT)
     args = parser.parse_args()
     try:
-        while True:
-            if sys.stdout.isatty() and not args.no_clear and not args.once:
-                print('\033[2J\033[H', end='')
-            print(snapshot(args.root.resolve(), args.dataset, args.smoke), flush=True)
-            if args.once:
-                return
-            time.sleep(args.interval)
+        with live_screen(sys.stdout, enabled=not args.no_clear and not args.once) as render:
+            while True:
+                render(snapshot(args.root.resolve(), args.dataset, args.smoke))
+                if args.once:
+                    return
+                time.sleep(args.interval)
     except KeyboardInterrupt:
         print('\nMonitor stopped. Training processes were not signaled.')
 

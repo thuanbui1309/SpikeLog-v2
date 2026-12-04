@@ -383,7 +383,7 @@ bash run.sh --monitor-runs
 # Optional controls:
 bash run.sh --monitor-runs --dataset spirit --interval 3
 bash run.sh --monitor-runs --once  # one snapshot suitable for copying
-bash run.sh --monitor-runs --no-clear  # append snapshots to terminal history
+bash run.sh --monitor-runs --no-clear  # explicitly append snapshots to terminal history
 ```
 
 This separate CLI reads existing run locks, registry, bounded log tails and
@@ -412,3 +412,17 @@ best-loss/LR correctly. Syntax/lint/diff checks and independent review PASS.
 No full training rerun was needed: training/evaluation/model code is unchanged.
 Publish this monitoring fix to the existing main branch for server use; existing
 training can continue while the separate monitor starts in another terminal.
+
+
+Live display correction: the monitor now defaults to an alternate terminal screen
+and refreshes in place even when a launcher wraps stdout. It bounds each frame to
+the terminal viewport so long worker names/progress lines cannot wrap and push
+frames into scrollback. Ctrl+C or an exception restores the original screen and
+cursor. `--no-clear` explicitly opts into appended snapshots; `--once` remains
+plain, complete text for copying/export. Small windows show a truncation notice;
+enlarge the pane or use `--once` to read the full snapshot. Training is unaffected;
+restart only the monitor after pulling this update.
+Verification of display correction: 19 monitor/queue tests PASS, including wrapped
+stdout with controlling terminal 80x24. A real local 80x24 PTY refreshed repeatedly
+and restored screen/cursor after Ctrl+C. Lint/diff checks and independent review
+PASS. Server tmux rendering remains user runtime verification; no training rerun.
