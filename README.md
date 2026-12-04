@@ -252,6 +252,27 @@ prerequisite to this campaign. See [the runbook](docs/revision-runs.md).
 
 ---
 
+## N4 controls and result snapshots
+
+The separate 36-run N4 control campaign uses three workers by default, completing
+all nine jobs of each dataset before moving Spirit → BGL → Thunderbird → HDFS.
+Workers reuse existing completed results and resume incomplete epoch checkpoints.
+Stop any old runner before switching to the parallel launcher.
+
+```bash
+bash run.sh --depth4-controls --workers 3  # configurable; use 1 for sequential
+bash run.sh --report-results             # all available full results + N4 status
+bash run.sh --report-results --scope n4   # N4 controls + existing N4 L1 sweep
+bash run.sh --report-results | tee "results-report-$(date +%Y%m%d_%H%M%S).txt"
+```
+
+Reports are read-only, separate historical/smoke evidence, and show missing results
+explicitly. A failed job stops further dispatch; active jobs finish before exit.
+Worker count does not guarantee available GPU/host memory or linear speedup.
+See [the runbook](docs/revision-runs.md#parallel-n4-queue-and-terminal-result-report).
+
+---
+
 ## Reproducing the results
 
 ```bash

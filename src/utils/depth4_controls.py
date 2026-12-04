@@ -13,6 +13,12 @@ def depth4_control_plan(dataset=None):
             for ds in datasets for strategy in N4_STRATEGIES for seed in SEEDS]
 
 
+def control_id(dataset, seed, strategy, smoke=False):
+    family = {'none': 'bspn_noprune', 'layernorm': 'ln_noprune',
+              'random': f'random_kr{round(N4_RATIOS[dataset] * 100):03d}'}[strategy]
+    return ('smoke_' if smoke else '') + f'ctrl_n4_{family}_seed{seed}_bs64'
+
+
 def configure_depth4_control(config, seed, strategy, smoke=False):
     dataset = config['dataset']['name']
     if dataset not in N4_RATIOS or seed not in SEEDS or strategy not in N4_STRATEGIES:
@@ -28,16 +34,12 @@ def configure_depth4_control(config, seed, strategy, smoke=False):
     model = config['model']
     if strategy == 'random':
         model.update(pruning_strategy='random', pruning_seed=seed)
-        family = f'random_kr{round(ratio * 100):03d}'
     else:
         model.update(architecture='spikelog_sdsa', prune_after_layers=[])
         model.pop('keep_ratio', None)
         if strategy == 'layernorm':
             model.update(norm='layernorm', bias=True)
-        family = 'ln_noprune' if strategy == 'layernorm' else 'bspn_noprune'
-    run_id = f'ctrl_n4_{family}_seed{seed}_bs64'
-    if smoke:
-        run_id = 'smoke_' + run_id
+    run_id = control_id(dataset, seed, strategy, smoke)
     config['variant'].update(id=run_id, name=run_id)
     config['experiment'].update(
         kind='smoke' if smoke else 'depth4_controls', control_strategy=strategy,

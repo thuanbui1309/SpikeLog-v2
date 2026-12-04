@@ -300,3 +300,67 @@ interrupted/resumed hybrid backbone training. All3 Spirit smoke runs passed
 pre-existing Spirit non-registry artifacts retained their hashes. Completed-run
 skipping was checked. No full pilot training was run locally; smoke metrics are
 not research evidence. Record: `results/hybrid-pilot-smoke-verification.json`.
+
+## Parallel N4 queue and terminal result report
+
+Approved scope: keep the existing 36 N4 configurations and training/evaluation
+recipes; run at most three independent processes by default. `--workers N`
+changes concurrency only (use 1 for sequential execution). A worker finishing
+one job takes the next incomplete job of the same dataset. The scheduler drains
+and verifies all nine completed registry entries before proceeding from Spirit
+to BGL, Thunderbird, then HDFS. It prepares shared data/embeddings once before
+starting workers. Existing full checkpoints and completed IDs are reused.
+
+```bash
+bash run.sh --depth4-controls --workers 3
+# Report every available full result, historical snapshot, and pending N4 controls:
+bash run.sh --report-results
+# Save exactly the same report while printing it:
+bash run.sh --report-results | tee "results-report-$(date +%Y%m%d_%H%M%S).txt"
+# Compact scope: all N4 controls plus existing N4 L1 ratios:
+bash run.sh --report-results --scope n4
+bash run.sh --report-results --scope n4 --dataset spirit
+```
+
+Stop the old sequential runner before starting the new scheduler: a process
+already running old code cannot participate in the new locks. Do not delete
+results or use force. Ctrl+C/SIGTERM stops scheduler-owned worker process groups;
+resume repeats only work after the last committed epoch. Per-run ownership locks
+prevent duplicate writers; registry updates lock the complete read/modify/write
+transaction. One scheduler owns this campaign at a time. If a worker fails, no
+further jobs are dispatched, other active jobs are allowed to complete, and the
+campaign stops before the next dataset. Inspect that run's `launcher.log`, fix
+the cause, then rerun the same command. Locks release on exit, even after a crash;
+never delete a lock file while its process is active.
+
+Each run keeps `run.log`; `launcher.log` also captures worker startup/errors.
+The parent terminal prints start/exit/skip and dataset completion events. Worker
+count is a fixed upper bound, not a VRAM/RAM availability guarantee; no automatic
+resource admission or speedup claim is made. Lower `--workers` after an OOM.
+Per-process RNG and original checkpoint identities/configurations are unchanged.
+Concurrent timings are contended, not isolated training-overhead measurements.
+
+Reporting is read-only and does not load checkpoints, launch inference, or use
+CUDA. It shows metric source, status, configuration from manifests when available,
+P/R/specificity/F1, counts, threshold, last/best logged epoch, epoch-time sum,
+peak allocated CUDA memory and last-invocation profiler times. Missing/corrupt
+metrics are explicit NA/warnings. It computes N4 group means/sample SD only for
+three available seeds, without mixing smoke results or historical snapshots.
+Historical seed42 snapshots are printed separately (not counted as extra runs).
+ACTIVE requires a held run lock; legacy `running` entries without locks are
+ambiguous between interrupted and an old still-running process. Logs may be one
+epoch ahead of committed checkpoints; cumulative epoch times exclude discarded
+partial/replayed work. `--smoke` reports technical artifacts separately.
+
+Implementation verification PASS: 27 targeted unit/regression tests covering
+concurrent registry updates, exclusive run locks, dataset barrier, failure dispatch,
+interruption cleanup, exact resume and read-only reporting. All36 two-epoch GPU
+smoke jobs passed in an isolated temporary checkout with three workers. Metrics,
+losses and gradients were finite; all36 score arrays exactly matched the previous
+sequential smoke artifacts. Rerunning skipped all36. All1,490 pre-existing result
+files checked retained their hashes. Lint/syntax/diff checks and independent source
+review passed. Evidence: `results/parallel-n4-smoke-verification.json`; temporary
+logs/report are under `/tmp/spikelog-parallel-*`. Full training, server resource
+capacity/speedup and server deployment are NOT RUN. User accepted the handoff
+and requested server continuation commands; publish the verified change on main
+for a fast-forward pull before restarting the queue.

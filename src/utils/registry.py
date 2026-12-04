@@ -5,11 +5,13 @@ Organized per-dataset: results/{dataset}/registry.json
 """
 
 import json
+from functools import wraps
 import os
 from datetime import datetime
 from pathlib import Path
 
 from src.utils.atomic import atomic_json
+from src.utils.run_lock import file_lock
 
 
 def _registry_path(project_root: str, dataset: str) -> str:
@@ -54,6 +56,15 @@ def get_pending_variants(project_root: str, dataset: str, all_variant_ids: list[
     return [vid for vid in all_variant_ids if vid not in completed]
 
 
+def _locked_update(function):
+    @wraps(function)
+    def update(project_root, dataset, *args, **kwargs):
+        with file_lock(_registry_path(project_root, dataset) + '.lock'):
+            return function(project_root, dataset, *args, **kwargs)
+    return update
+
+
+@_locked_update
 def mark_running(project_root: str, dataset: str, variant_id: str, config_path: str):
     """Mark a variant as currently running."""
     reg = _load_registry(project_root, dataset)
@@ -67,6 +78,7 @@ def mark_running(project_root: str, dataset: str, variant_id: str, config_path: 
     _save_registry(project_root, dataset, reg)
 
 
+@_locked_update
 def mark_completed(project_root: str, dataset: str, variant_id: str, metrics: dict):
     """Mark a variant as completed with its metrics."""
     reg = _load_registry(project_root, dataset)
@@ -80,6 +92,7 @@ def mark_completed(project_root: str, dataset: str, variant_id: str, metrics: di
     _save_registry(project_root, dataset, reg)
 
 
+@_locked_update
 def mark_failed(project_root: str, dataset: str, variant_id: str, error: str):
     """Mark a variant as failed with error info."""
     reg = _load_registry(project_root, dataset)

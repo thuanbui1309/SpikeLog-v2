@@ -13,6 +13,7 @@ from src.utils.common import load_config, seed_everything, get_device, Profiler
 from src.data.prepare import ensure_data
 from src.utils.revision import revision_plan, configure_revision
 from src.utils.manifest import save_manifest
+from src.utils.run_lock import file_lock
 from src.training.checkpoint import load_training_state
 from src.utils.registry import (
     get_status, get_pending_variants,
@@ -197,88 +198,91 @@ def run_variant(
               f"seed={config['seed']} rho={config['model'].get('keep_ratio')} "
               f"batch={config['training']['batch_size']}")
         return
-    if not force and get_status(project_root, dataset_name, variant_id) == "completed":
-        print(f"[skip] {dataset_name}/{variant_id} already completed")
-        return
+    # Hold ownership through status check, train, predict and registry update.
+    lock_path = PROJECT_ROOT / 'results' / dataset_name / variant_id / '.run.lock'
+    with file_lock(lock_path, blocking=False):
+        if not force and get_status(project_root, dataset_name, variant_id) == "completed":
+            print(f"[skip] {dataset_name}/{variant_id} already completed")
+            return
 
-    seed_everything(config.get("seed", 42))
-    device = get_device(config.get("device", "auto"))
+        seed_everything(config.get("seed", 42))
+        device = get_device(config.get("device", "auto"))
 
-    print(f"\n{'='*60}")
-    print(f"Running: {dataset_name} / {variant_id} ({config['variant']['name']})")
-    print(f"Device:  {device}")
-    print(f"{'='*60}\n")
+        print(f"\n{'='*60}")
+        print(f"Running: {dataset_name} / {variant_id} ({config['variant']['name']})")
+        print(f"Device:  {device}")
+        print(f"{'='*60}\n")
 
-    model_dir = os.path.join(project_root, "results", dataset_name, variant_id)
-    os.makedirs(model_dir, exist_ok=True)
-    log_path = os.path.join(model_dir, "run.log")
+        model_dir = os.path.join(project_root, "results", dataset_name, variant_id)
+        os.makedirs(model_dir, exist_ok=True)
+        log_path = os.path.join(model_dir, "run.log")
 
-    mark_running(project_root, dataset_name, variant_id, str(variants[source_variant]))
-    _setup_run_logger(log_path)
-    print(f"Log file: {log_path}")
+        mark_running(project_root, dataset_name, variant_id, str(variants[source_variant]))
+        _setup_run_logger(log_path)
+        print(f"Log file: {log_path}")
 
-    profiler = Profiler()
-    metrics = {}
+        profiler = Profiler()
+        metrics = {}
 
-    try:
-        with profiler.track("preprocessing"):
-            ensure_data(config, project_root, dataset_name)
+        try:
+            with profiler.track("preprocessing"):
+                ensure_data(config, project_root, dataset_name)
 
-        # Embeddings are shared across all variants for this dataset
-        with profiler.track("embeddings"):
-            ensure_embeddings(config, project_root, dataset_name)
+            # Embeddings are shared across all variants for this dataset
+            with profiler.track("embeddings"):
+                ensure_embeddings(config, project_root, dataset_name)
 
-        # Reject incompatible resume inputs before overwriting their manifest.
-        if (not force and not config.get("conversion", {}).get("enabled", False)
-                and not config.get("distillation", {}).get("enabled", False)):
-            load_training_state(model_dir, config, project_root)
-        save_manifest(config, project_root, model_dir)
+            # Reject incompatible resume inputs before overwriting their manifest.
+            if (not force and not config.get("conversion", {}).get("enabled", False)
+                    and not config.get("distillation", {}).get("enabled", False)):
+                load_training_state(model_dir, config, project_root)
+            save_manifest(config, project_root, model_dir)
 
-        with profiler.track("training"):
-            if config.get("conversion", {}).get("enabled", False):
-                from src.training.train_convert import train_convert
-                train_convert(config, project_root)
-            elif config.get("distillation", {}).get("enabled", False):
-                from src.training.train_distill import train_distill
-                train_distill(config, project_root)
-            else:
-                from src.training.train import train
-                train(config, project_root, resume=not force)
+            with profiler.track("training"):
+                if config.get("conversion", {}).get("enabled", False):
+                    from src.training.train_convert import train_convert
+                    train_convert(config, project_root)
+                elif config.get("distillation", {}).get("enabled", False):
+                    from src.training.train_distill import train_distill
+                    train_distill(config, project_root)
+                else:
+                    from src.training.train import train
+                    train(config, project_root, resume=not force)
 
-        with profiler.track("prediction"):
-            from src.training.predict import predict
-            metrics = predict(config, project_root)
+            with profiler.track("prediction"):
+                from src.training.predict import predict
+                metrics = predict(config, project_root)
 
-        # Lava energy profiling (optional, s2/s3 only)
-        if run_lava and config.get("lava", {}).get("enabled", False):
-            with profiler.track("lava"):
-                try:
-                    from src.lava.profiler import profile_energy
-                    energy_metrics = profile_energy(config, project_root, variant_id)
-                    metrics["energy"] = energy_metrics
-                    print(f"  Energy ratio: {energy_metrics.get('energy_ratio', 'N/A')}x")
-                except ImportError:
-                    print("  [warn] lava-nc not installed, skipping Lava simulation")
-                except Exception as e:
-                    print(f"  [warn] Lava simulation failed: {e}")
+            # Lava energy profiling (optional, s2/s3 only)
+            if run_lava and config.get("lava", {}).get("enabled", False):
+                with profiler.track("lava"):
+                    try:
+                        from src.lava.profiler import profile_energy
+                        energy_metrics = profile_energy(config, project_root, variant_id)
+                        metrics["energy"] = energy_metrics
+                        print(f"  Energy ratio: {energy_metrics.get('energy_ratio', 'N/A')}x")
+                    except ImportError:
+                        print("  [warn] lava-nc not installed, skipping Lava simulation")
+                    except Exception as e:
+                        print(f"  [warn] Lava simulation failed: {e}")
 
-        profiler.print_summary()
-        metrics["profiling"] = profiler.summary()
+            profiler.print_summary()
+            metrics["profiling"] = profiler.summary()
 
-        mark_completed(project_root, dataset_name, variant_id, metrics)
-        print(f"\n[✓] {dataset_name}/{variant_id} completed!")
-        print(f"    F1={metrics.get('f1', 'N/A')}  "
-              f"P={metrics.get('precision', 'N/A')}  "
-              f"R={metrics.get('recall', 'N/A')}")
+            mark_completed(project_root, dataset_name, variant_id, metrics)
+            print(f"\n[✓] {dataset_name}/{variant_id} completed!")
+            print(f"    F1={metrics.get('f1', 'N/A')}  "
+                  f"P={metrics.get('precision', 'N/A')}  "
+                  f"R={metrics.get('recall', 'N/A')}")
 
-    except Exception as e:
-        mark_failed(project_root, dataset_name, variant_id, str(e))
-        print(f"\n[✗] {dataset_name}/{variant_id} failed: {e}")
-        traceback.print_exc()
-        raise
+        except Exception as e:
+            mark_failed(project_root, dataset_name, variant_id, str(e))
+            print(f"\n[✗] {dataset_name}/{variant_id} failed: {e}")
+            traceback.print_exc()
+            raise
 
-    finally:
-        _restore_streams()
+        finally:
+            _restore_streams()
 
 
 def main():

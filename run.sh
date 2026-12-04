@@ -9,6 +9,9 @@ runner="scripts/run_variant.py"
 if [[ "${1:-}" == "--reproduce-legacy" ]]; then
     runner="scripts/reproduce_legacy.py"
     shift
+elif [[ "${1:-}" == "--report-results" ]]; then
+    runner="scripts/report_results.py"
+    shift
 elif [[ "${1:-}" == "--depth4-controls" ]]; then
     runner="scripts/run_depth4_controls.py"
     shift
