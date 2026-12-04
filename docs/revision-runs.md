@@ -17,7 +17,7 @@ Every depth sweeps ratios 0.50/0.60/0.70/0.90. Historical preferred ratios only
 determine execution order. Compare ratios using the three-seed mean at each dataset
 and depth, retaining all seed results. Pruning is applied after every block. RQ1 headline results are a subset of RQ6; they add no training runs.
 RQ3 and energy experiments remain unchanged/deferred. There is
-no deeper LayerNorm control, so these runs alone do not establish causal superiority of
+no deeper LayerNorm control in this original campaign, so these runs alone do not establish causal superiority of
 BSPN gradient stability over LayerNorm at depth 4/6.
 
 The original 136 jobs retain their IDs, configurations and execution order. The 20
@@ -215,3 +215,48 @@ samples each), with finite loss/gradients/scores. Completed-run skipping and
 interrupted-training resume were tested. Existing 141 Spirit artifact hashes were
 unchanged, and the original revision matrix still contains 156 jobs. These smoke
 metrics are technical checks only. Full pilot training has not been run locally.
+
+
+## N4 controls: 36 additional runs, Spirit first
+
+Approved order: Spirit, BGL, Thunderbird, HDFS. Each dataset runs BSPN without
+pruning (three seeds), random pruning (three seeds), then unpruned LayerNorm
+(three seeds). All use N=4, batch64, seeds42/1234/2026. Random KR is 0.70 for
+Spirit/BGL/Thunderbird and 0.60 for HDFS, selected by observed mean test F1 of
+existing N4 L1 runs. Those L1 runs are reused, not repeated.
+
+```bash
+bash run.sh --depth4-controls --dry-run
+bash run.sh --depth4-controls
+# Optional: run only Spirit, then the full command skips its completed jobs.
+bash run.sh --depth4-controls --dataset spirit
+# Technical verification only:
+bash run.sh --depth4-controls --smoke
+```
+
+The full command continues automatically after Spirit. It does not launch the
+156-job revision or the separate three-run N2 context-L1 pilot. The new code does
+not change the default architecture or energy/manuscript results. Completed jobs
+skip; interrupted jobs resume from the last committed epoch. No force option is
+exposed. Results use separate IDs:
+
+- `ctrl_n4_bspn_noprune_seed<seed>_bs64`
+- `ctrl_n4_random_kr<ratio>_seed<seed>_bs64`
+- `ctrl_n4_ln_noprune_seed<seed>_bs64`
+
+All groups inherit the matching s3 L1 training recipe: maximum80 epochs,
+patience20, grad_clip1, Adam/LR5e-4, plateau scheduler and unchanged data/reference/
+checkpoint/evaluation protocol. Unlike the original N2 controls, this removes
+the 50-versus-80-epoch and clip5-versus-clip1 mismatch. Unpruned BSPN changes only
+the architecture pruning switch and removes the keep ratio. Random changes only
+token selection and uses independent checkpointed RNG streams. LayerNorm keeps
+bias=True from the established LayerNorm reference; its comparison therefore
+includes normalization and bias, not normalization alone. No extra energy run.
+
+Test-label threshold optimization remains the legacy protocol, so conclusions
+are exploratory. New results do not overwrite the historical controls. Local
+verification passed: 30 unit/regression tests, all36 two-epoch train/predict smoke
+runs with finite loss/gradients/metrics, and completed-job skipping. All1,432
+pre-existing non-registry result files retained their hashes. Independent source
+review found no blockers. Full training has not been run locally; smoke metrics
+are not research evidence. Technical record: `results/n4-controls-smoke-verification.json`.

@@ -151,6 +151,7 @@ def run_variant(
     dry_run: bool = False,
     control_strategy: str | None = None,
     pilot_seed: int | None = None,
+    depth4_control: tuple | None = None,
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
@@ -166,6 +167,13 @@ def run_variant(
         str(dataset_path),
     )
 
+    if depth4_control is not None:
+        if (revision is not None or control_strategy is not None
+                or pilot_seed is not None or force or run_lava):
+            raise ValueError("N4 controls cannot be combined with another campaign, force or Lava")
+        from src.utils.depth4_controls import configure_depth4_control
+        config = configure_depth4_control(config, *depth4_control, smoke=smoke)
+        variant_id = config["variant"]["id"]
     if pilot_seed is not None:
         if revision is not None or control_strategy is not None or force or run_lava:
             raise ValueError("Pilot cannot be combined with revision, controls, force or Lava")
