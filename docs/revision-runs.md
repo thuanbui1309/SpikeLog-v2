@@ -151,3 +151,27 @@ not a gate before retraining. Original BGL checkpoint inference was locally veri
 match saved historical metrics and all 9,427 predictions on server-identical input files.
 Training from scratch did not reproduce the historical trajectory. The approved campaign
 reuses the original seed 42 results rather than retraining them to force numerical agreement.
+
+## Spirit fixed-random inference diagnostic
+
+Run from the repository root after the three Spirit random-pruning runs finish:
+
+```bash
+.venv/bin/python spikelog-fixed-random.py \
+  --output "diagnostics/random_fixed_$(date +%Y%m%d_%H%M%S)"
+```
+
+This performs six predictions: original dynamic random pruning and sequence-fixed
+random priorities for each of seeds 42, 1234 and 2026, at N=2 and KR=0.50.
+It reuses the existing random-trained checkpoints without retraining. Token budget,
+reference sampling and the legacy test-label threshold optimization are unchanged.
+This is an exploratory inference sensitivity diagnostic, not an independently
+trained alternative baseline. Identical embedded sequences share priorities;
+the retained count still depends on padded length under the existing semantics.
+
+The output directory must be new. Metrics are printed and saved in `report.json`,
+with separate scores and logs for every prediction. Original artifacts are preserved.
+The script stops if dynamic prediction fails to reproduce archived scores exactly
+or if actual input/reference traces differ between strategies. Add `--repeat-fixed`
+to verify exact fixed-mode replay (nine predictions total). `--smoke` uses existing
+smoke artifacts only; its metrics are not research results.
