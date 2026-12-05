@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.utils.depth4_controls import N4_RATIOS, depth4_control_plan, control_id
 from src.utils.job_queue import run_jobs
+from src.utils.n4_archive import archive_superseded
 from src.utils.registry import get_status
 from src.utils.run_lock import file_lock
 
@@ -42,7 +43,7 @@ def execute(job, smoke, dry_run=False, prepare=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
-    parser.add_argument('--workers', type=positive, default=3)
+    parser.add_argument('--workers', type=positive, default=2)
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--job', type=int, choices=range(9), help=argparse.SUPPRESS)
@@ -64,6 +65,7 @@ def main():
 
     signal.signal(signal.SIGTERM, interrupted)
     with file_lock(ROOT / 'results/.depth4-controls.lock', blocking=False):
+        archive_superseded(ROOT, smoke=args.smoke)
         print(f'[N4] workers={args.workers}; dataset barrier enabled', flush=True)
         for ds in ([args.dataset] if args.dataset else N4_RATIOS):
             jobs = []

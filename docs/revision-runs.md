@@ -217,49 +217,72 @@ unchanged, and the original revision matrix still contains 156 jobs. These smoke
 metrics are technical checks only. Full pilot training has not been run locally.
 
 
-## N4 controls: 36 additional runs, Spirit first
+## N4 controls: original S1/S2 recipes, corrected 2026-12-05
 
-Approved order: Spirit, BGL, Thunderbird, HDFS. Each dataset runs BSPN without
-pruning (three seeds), random pruning (three seeds), then unpruned LayerNorm
-(three seeds). All use N=4, batch64, seeds42/1234/2026. Random KR is 0.70 for
-Spirit/BGL/Thunderbird and 0.60 for HDFS, selected by observed mean test F1 of
-existing N4 L1 runs. Those L1 runs are reused, not repeated.
+The approved meaning is S1 + two SDSA blocks and S2 + two SDSA blocks.
+S1 loads `s1_spikelog_sdsa.yaml` directly; S2 loads `s2_spikelog_bspn.yaml`
+directly, with base/dataset/variant merge order unchanged. Only model.layers
+changes to 4. Seed/batch64 and gradient telemetry are set for the campaign;
+normalization, bias, all other model fields and the source training recipe stay
+unchanged. These controls are not derived from S3 by switching off pruning.
+
+| Group | Source | Max epochs | Patience | Clip | LR |
+|---|---|---:|---|---:|---|
+| S1 N4 | s1_spikelog_sdsa | 50 | 15; HDFS20 | 5 | 5e-4 |
+| S2 N4 | s2_spikelog_bspn | 50 | 15; HDFS20 | 5 | 5e-4; HDFS1e-4 |
+| Random N4 | selected s3_kr | 80 | 20 | 1 | 5e-4 |
+
+Order: Spirit, BGL, Thunderbird, HDFS. Each dataset has S2 (three seeds), random
+(three seeds), S1 (three seeds); seeds 42/1234/2026, batch64, total 36 active IDs.
+Random KR: Spirit/BGL/Thunderbird 0.70, HDFS 0.60. Existing L1 N4 sweep is reused.
+New source-specific IDs are `ctrl_n4_s2_seed<seed>_bs64` and
+`ctrl_n4_s1_seed<seed>_bs64`. Random IDs/configuration/metadata are unchanged:
+`ctrl_n4_random_kr<ratio>_seed<seed>_bs64`, preserving skip and resume.
+
+Stop the old queue before pulling. Then:
 
 ```bash
+git pull --ff-only origin main
 bash run.sh --depth4-controls --dry-run
-bash run.sh --depth4-controls
-# Optional: run only Spirit, then the full command skips its completed jobs.
-bash run.sh --depth4-controls --dataset spirit
-# Technical verification only:
-bash run.sh --depth4-controls --smoke
+bash run.sh --depth4-controls --workers 2
 ```
 
-The full command continues automatically after Spirit. It does not launch the
-156-job revision or the separate three-run N2 context-L1 pilot. The new code does
-not change the default architecture or energy/manuscript results. Completed jobs
-skip; interrupted jobs resume from the last committed epoch. No force option is
-exposed. Results use separate IDs:
+The first real launch automatically archives ONLY the old
+`ctrl_n4_bspn_noprune_seed<seed>_bs64` and `ctrl_n4_ln_noprune_seed<seed>_bs64`
+folders/registry entries across all four datasets under
+`results/_archive/n4-s3-recipe-v1/<dataset>/`. It preserves all files and copies
+the old registry metadata before removing the active entries. No checkpoint or
+result is deleted. Already moved entries are handled on retry; conflicts or active
+old workers stop migration before any moves. The dry-run never archives. Smoke
+mode archives only the equivalent smoke IDs. Reports exclude the exact obsolete
+IDs even before migration and never aggregate archived results. They name the
+new groups S1/S2 original recipe. Unrelated results, the 156 revision jobs, pilots,
+and historical snapshots are untouched. New S1/S2 jobs start fresh and cannot
+resume old S3-recipe checkpoints; their own interrupted runs resume normally.
 
-- `ctrl_n4_bspn_noprune_seed<seed>_bs64`
-- `ctrl_n4_random_kr<ratio>_seed<seed>_bs64`
-- `ctrl_n4_ln_noprune_seed<seed>_bs64`
+The replaced controls used the wrong recipe for the requested S1/S2 depth
+extensions. They remain archived for provenance, not substituted into the corrected
+results. There are 24 replacement jobs, not a retraining of the 12 random jobs.
+The corrected S1/S2 versus S3 comparison includes different training recipes;
+do not describe it as a pruning-only ablation. S1 versus S2 also differs in bias
+and, on HDFS, LR. Legacy test-label threshold selection is unchanged.
 
-All groups inherit the matching s3 L1 training recipe: maximum80 epochs,
-patience20, grad_clip1, Adam/LR5e-4, plateau scheduler and unchanged data/reference/
-checkpoint/evaluation protocol. Unlike the original N2 controls, this removes
-the 50-versus-80-epoch and clip5-versus-clip1 mismatch. Unpruned BSPN changes only
-the architecture pruning switch and removes the keep ratio. Random changes only
-token selection and uses independent checkpointed RNG streams. LayerNorm keeps
-bias=True from the established LayerNorm reference; its comparison therefore
-includes normalization and bias, not normalization alone. No extra energy run.
+Verification PASS (2026-12-05): 40 targeted tests cover source-recipe equality,
+archive safety/idempotence, report/monitor isolation and resume. The actual N4
+S1/S2 backbones resumed identically to uninterrupted fixture training with zero
+and two DataLoader workers. All 12 random full configs and 12 smoke configs are
+identical to the pre-correction commit, including metadata.
 
-Test-label threshold optimization remains the legacy protocol, so conclusions
-are exploratory. New results do not overwrite the historical controls. Local
-verification passed: 30 unit/regression tests, all36 two-epoch train/predict smoke
-runs with finite loss/gradients/metrics, and completed-job skipping. All1,432
-pre-existing non-registry result files retained their hashes. Independent source
-review found no blockers. Full training has not been run locally; smoke metrics
-are not research evidence. Technical record: `results/n4-controls-smoke-verification.json`.
+An isolated GPU campaign with two workers archived 24 old smoke runs, skipped
+12 existing random runs and completed all 24 corrected S1/S2 smokes (two epochs,
+two batches per epoch). Losses, gradients and scores were finite. SHA256 checks
+verified 360 old/random files unchanged; archived registry entries were preserved.
+Reports exclude obsolete IDs, monitor shows 36/36 complete, and a second launch
+skips all 36. Smoke metrics are not research results. Evidence is in
+`results/n4-recipe-correction-verification.json`; temporary artifacts/logs are in
+`/tmp/spikelog-n4-corrected-smoke` and `/tmp/n4-corrected-smoke.log`.
+Lint, diff checks and independent source review passed. No full server training
+or server migration was executed locally; server migration occurs on launch.
 
 
 ## Hybrid Context-Random Spirit pilot
@@ -303,16 +326,17 @@ not research evidence. Record: `results/hybrid-pilot-smoke-verification.json`.
 
 ## Parallel N4 queue and terminal result report
 
-Approved scope: keep the existing 36 N4 configurations and training/evaluation
-recipes; run at most three independent processes by default. `--workers N`
+Current scope: use the corrected 36 N4 configurations above; run at most two
+independent processes by default. `--workers N`
 changes concurrency only (use 1 for sequential execution). A worker finishing
 one job takes the next incomplete job of the same dataset. The scheduler drains
 and verifies all nine completed registry entries before proceeding from Spirit
 to BGL, Thunderbird, then HDFS. It prepares shared data/embeddings once before
-starting workers. Existing full checkpoints and completed IDs are reused.
+starting workers. Existing random and corrected S1/S2 checkpoints/completed IDs are reused.
+Superseded S3-derived unpruned controls are archived, never reused.
 
 ```bash
-bash run.sh --depth4-controls --workers 3
+bash run.sh --depth4-controls --workers 2
 # Report every available full result, historical snapshot, and pending N4 controls:
 bash run.sh --report-results
 # Save exactly the same report while printing it:
@@ -339,7 +363,8 @@ per-worker progress snapshot every five seconds (epoch/batch, loss, best loss,
 LR, rate/ETA as available in logs). Worker
 count is a fixed upper bound, not a VRAM/RAM availability guarantee; no automatic
 resource admission or speedup claim is made. Lower `--workers` after an OOM.
-Per-process RNG and original checkpoint identities/configurations are unchanged.
+Per-process RNG is unchanged. Random identities are preserved; corrected S1/S2
+use separate IDs as specified above.
 Concurrent timings are contended, not isolated training-overhead measurements.
 
 Reporting is read-only and does not load checkpoints, launch inference, or use
@@ -354,7 +379,8 @@ ambiguous between interrupted and an old still-running process. Logs may be one
 epoch ahead of committed checkpoints; cumulative epoch times exclude discarded
 partial/replayed work. `--smoke` reports technical artifacts separately.
 
-Implementation verification PASS: 27 targeted unit/regression tests covering
+Historical launcher verification, before the S1/S2 recipe correction above:
+27 targeted unit/regression tests passed, covering
 concurrent registry updates, exclusive run locks, dataset barrier, failure dispatch,
 interruption cleanup, exact resume and read-only reporting. All36 two-epoch GPU
 smoke jobs passed in an isolated temporary checkout with three workers. Metrics,
@@ -362,10 +388,9 @@ losses and gradients were finite; all36 score arrays exactly matched the previou
 sequential smoke artifacts. Rerunning skipped all36. All1,490 pre-existing result
 files checked retained their hashes. Lint/syntax/diff checks and independent source
 review passed. Evidence: `results/parallel-n4-smoke-verification.json`; temporary
-logs/report are under `/tmp/spikelog-parallel-*`. Full training, server resource
-capacity/speedup and server deployment are NOT RUN. User accepted the handoff
-and requested server continuation commands; publish the verified change on main
-for a fast-forward pull before restarting the queue.
+logs/report are under `/tmp/spikelog-parallel-*`. That historical check did not validate the corrected source recipes; see the
+new verification above. Full server training and deployment were not part of
+that local smoke.
 
 
 ## Live worker monitor

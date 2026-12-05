@@ -254,13 +254,18 @@ prerequisite to this campaign. See [the runbook](docs/revision-runs.md).
 
 ## N4 controls and result snapshots
 
-The separate 36-run N4 control campaign uses three workers by default, completing
+The separate 36-run N4 control campaign uses two workers by default, completing
 all nine jobs of each dataset before moving Spirit → BGL → Thunderbird → HDFS.
-Workers reuse existing completed results and resume incomplete epoch checkpoints.
+S1 and S2 load their original source recipes and only extend the backbone to 4 blocks.
+They use new `ctrl_n4_s1_*` / `ctrl_n4_s2_*` IDs. Random configurations and IDs
+remain unchanged. On launch, superseded S3-derived unpruned controls are moved to
+`results/_archive/n4-s3-recipe-v1/`, with registry metadata preserved. Reports
+exclude those obsolete IDs. No artifacts are deleted. Workers reuse completed
+random/corrected results and resume their incomplete epoch checkpoints.
 Stop any old runner before switching to the parallel launcher.
 
 ```bash
-bash run.sh --depth4-controls --workers 3  # configurable; use 1 for sequential
+bash run.sh --depth4-controls --workers 2  # configurable; use 1 for sequential
 bash run.sh --monitor-runs               # live worker epochs/batches; refresh every 2s
 bash run.sh --report-results             # all available full results + N4 status
 bash run.sh --report-results --scope n4   # N4 controls + existing N4 L1 sweep

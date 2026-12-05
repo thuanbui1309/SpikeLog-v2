@@ -110,6 +110,22 @@ class ResumeTests(unittest.TestCase):
                 history = json.loads((self.model_dir / 'training_log.json').read_text())['epochs']
                 self.assertEqual([entry['epoch'] for entry in history], [1, 2, 3])
 
+    def test_n4_original_unpruned_backbones_resume_matches_continuous(self):
+        from src.models.factory import create_model
+        from src.utils.depth4_controls import configure_depth4_control
+        from tests.test_depth4_controls import source_config
+
+        for strategy, source in [('none', 's2_spikelog_bspn'),
+                                 ('layernorm', 's1_spikelog_sdsa')]:
+            with self.subTest(strategy=strategy):
+                cfg = configure_depth4_control(source_config('spirit', source), 42, strategy)
+                # Small fixture dimensions/budget; actual unpruned N4 modules.
+                self.config['model'] = dict(cfg['model'], embedding_dim=3, hidden=8, attn_heads=2)
+                self.config['training'] = dict(cfg['training'], max_epoch=3, max_batches=3,
+                                               batch_size=4)
+                with patch.object(training, 'create_model', create_model):
+                    self.test_interrupted_epoch_matches_continuous_with_zero_and_two_workers()
+
     def test_random_backbone_resume_matches_continuous(self):
         from src.models.factory import create_model
 

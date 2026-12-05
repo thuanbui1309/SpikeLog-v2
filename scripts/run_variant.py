@@ -196,7 +196,10 @@ def run_variant(
     if dry_run:
         print(f"{dataset_name}/{variant_id}: N={config['model']['layers']} "
               f"seed={config['seed']} rho={config['model'].get('keep_ratio')} "
-              f"batch={config['training']['batch_size']}")
+              f"batch={config['training']['batch_size']} source={source_variant} "
+              f"norm={config['model'].get('norm')} "
+              f"epochs={config['training'].get('max_epoch')} patience={config['training'].get('patience')} "
+              f"clip={config['training'].get('grad_clip')} lr={config['training'].get('lr')}")
         return
     # Hold ownership through status check, train, predict and registry update.
     lock_path = PROJECT_ROOT / 'results' / dataset_name / variant_id / '.run.lock'

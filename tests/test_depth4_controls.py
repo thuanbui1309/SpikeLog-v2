@@ -1,4 +1,4 @@
-"""Approved matched N4 matrix, recipe, RNG and completed-run isolation."""
+"""N4 extends exact S1/S2 source recipes; existing random jobs remain compatible."""
 import contextlib
 import copy
 import io
@@ -39,13 +39,32 @@ class Depth4ControlTests(unittest.TestCase):
             base = source_config(ds, source)
             snapshot = copy.deepcopy(base)
             cfg = configure_depth4_control(base, seed, strategy)
-            reference = configure_revision(base, 4, seed)
             self.assertEqual(base, snapshot)
-            for key in ('training', 'data', 'detection', 'dataset', 'seed'):
-                self.assertEqual(cfg[key], reference[key])
-            self.assertEqual(cfg['training']['max_epoch'], 80)
-            self.assertEqual(cfg['training']['patience'], 20)
-            self.assertEqual(cfg['training']['grad_clip'], 1.0)
+            for key in ('data', 'detection', 'dataset'):
+                self.assertEqual(cfg[key], base[key])
+            expected_train = dict(base['training'], seed=seed, batch_size=64, gradient_telemetry=True)
+            self.assertEqual(cfg['training'], expected_train)
+            expected_model = dict(base['model'], layers=4)
+            if strategy == 'random':
+                expected_model.update(prune_after_layers=[1, 2, 3, 4],
+                                      pruning_strategy='random', pruning_seed=seed)
+            self.assertEqual(cfg['model'], expected_model)
+            if strategy == 'random':
+                # Complete old config identity, including metadata, for resume.
+                reference = configure_revision(base, 4, seed)
+                reference['model'].update(pruning_strategy='random', pruning_seed=seed)
+                reference['variant'].update(id=cfg['variant']['id'], name=cfg['variant']['id'])
+                reference['experiment'].update(kind='depth4_controls', control_strategy='random',
+                                              training_recipe='matched_s3', source_variant=source,
+                                              exploratory=True)
+                self.assertEqual(cfg, reference)
+            else:
+                self.assertEqual(source, 's1_spikelog_sdsa' if strategy == 'layernorm' else 's2_spikelog_bspn')
+                reference = copy.deepcopy(base)
+                reference['model']['layers'] = 4
+                self.assertEqual(cfg['training']['max_epoch'], 50)
+                self.assertEqual(cfg['training']['grad_clip'], 5.0)
+                self.assertEqual(cfg['training']['lr'], 1e-4 if ds == 'hdfs' and strategy == 'none' else 5e-4)
             self.assertEqual(cfg['experiment']['threshold_protocol'], 'legacy_test_optimized')
             identities.add((ds, cfg['variant']['id']))
             seed_everything(seed)
@@ -62,12 +81,11 @@ class Depth4ControlTests(unittest.TestCase):
             if strategy == 'layernorm':
                 self.assertTrue(cfg['model']['bias'])
                 self.assertEqual(cfg['model']['norm'], 'layernorm')
-            else:
-                seed_everything(seed)
-                old = create_model(reference)
-                self.assertTrue(torch.equal(rng, torch.get_rng_state()))
-                for a, b in zip(model.parameters(), old.parameters()):
-                    self.assertTrue(torch.equal(a, b))
+            seed_everything(seed)
+            old = create_model(reference)
+            self.assertTrue(torch.equal(rng, torch.get_rng_state()))
+            for a, b in zip(model.parameters(), old.parameters()):
+                self.assertTrue(torch.equal(a, b))
             smoke = configure_depth4_control(base, seed, strategy, smoke=True)
             self.assertEqual(smoke['variant']['id'], 'smoke_' + cfg['variant']['id'])
             self.assertEqual(smoke['training']['max_batches'], 2)
@@ -86,6 +104,9 @@ class Depth4ControlTests(unittest.TestCase):
                 configure_depth4_control(source_config('spirit', 's3_kr070'), seed, strategy)
         with self.assertRaises(ValueError):
             configure_depth4_control(source_config('spirit', 's3_kr050'), 42, 'random')
+        for strategy in ('none', 'layernorm'):
+            with self.assertRaises(ValueError):
+                configure_depth4_control(source_config('spirit', 's3_kr070'), 42, strategy)
 
     def test_all_completed_controls_skip_before_data(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(runner, 'PROJECT_ROOT', Path(tmp)):

@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.utils.depth4_controls import N4_RATIOS, control_id, depth4_control_plan
+from src.utils.n4_archive import is_obsolete
 from src.utils.result_report import METRICS, number, print_record, read_json, record
 
 
@@ -16,7 +17,7 @@ def n4_summary(rows, dataset, smoke):
     indexed = {r['id']: r for r in rows}
     prefix = 'smoke_' if smoke else ''
     groups = [(name, [control_id(dataset, seed, strategy, smoke) for seed in (42, 1234, 2026)])
-              for name, strategy in [('BSPN no pruning', 'none'), ('Random', 'random'), ('LayerNorm', 'layernorm')]]
+              for name, strategy in [('S2 original recipe (BSPN)', 'none'), ('Random (S3 recipe)', 'random'), ('S1 original recipe (LayerNorm)', 'layernorm')]]
     groups += [(f'L1 KR={ratio:.2f}',
                 [f'{prefix}rev_n4_seed{s}_kr{round(ratio * 100):03d}_bs64' for s in (42, 1234, 2026)])
                for ratio in (.5, .6, .7, .9)]
@@ -54,7 +55,10 @@ def main():
         planned = {control_id(ds, seed, strategy, args.smoke)
                    for _, _, seed, strategy in depth4_control_plan(ds)}
         found = set(registry) | ({p.name for p in folder.iterdir() if p.is_dir()} if folder.exists() else set())
-        ids = {vid for vid in found if vid.startswith('smoke_') == args.smoke}
+        hidden = sorted(vid for vid in found if is_obsolete(vid))
+        if hidden:
+            print(f'{ds}: excluded {len(hidden)} superseded N4 S3-recipe controls; launcher archives them.')
+        ids = {vid for vid in found if vid.startswith('smoke_') == args.smoke and not is_obsolete(vid)}
         if args.scope == 'n4':
             ids = {vid for vid in ids if vid.removeprefix('smoke_').startswith(('ctrl_n4_', 'rev_n4_'))}
         rows = [record(root, ds, vid, registry, warnings) for vid in sorted(ids | planned)]
