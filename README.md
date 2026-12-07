@@ -301,7 +301,49 @@ See [N6 runbook](docs/revision-runs.md#n6-controls-36-additional-runs).
 
 ---
 
-## Combined 72-job campaign
+## Active campaign: Table 5 only, N4 and N6 (72 jobs)
+
+The current scope excludes N6 controls. Across four datasets and three seeds:
+
+| Table 5 row | N4 | N6 | New jobs |
+|---|---:|---:|---:|
+| Post-training conversion + evaluation | 12 | 12 | 24 (no training) |
+| Fine-tuned conversion | 12 | 12 | 24 (up to 30 epochs) |
+| BSPN + distillation | 12 | 12 | 24 (up to 80 epochs) |
+| Direct BSPN | reuse S2 | reuse S2 | 0 |
+
+That is **48 jobs with training and 24 conversion/evaluation jobs**. Each pending
+job requires a completed, compatible S1 checkpoint at its own dataset, seed and
+depth. Missing N6 sources block startup; this command never trains missing S1/S2
+or random controls. Missing Direct S2 results appear as NA in the report and do
+not block other Table 5 jobs.
+
+Stop the old 108-job launcher with Ctrl+C first. Existing artifacts are retained;
+completed Table 5 IDs skip and interrupted jobs resume. Use **--table5**, not
+--additional72 (the latter is an older, different 72-job plan including controls).
+
+```bash
+bash run.sh --table5 --dry-run
+# Read-only: list all invalid/missing sources for pending jobs; no training.
+bash run.sh --table5 --check-sources
+# Run only after source checks pass:
+bash run.sh --table5 --workers 1
+# Separate terminal:
+bash run.sh --monitor-runs --campaign table5
+bash run.sh --report-results --scope table5 \
+  | tee "table5-results-$(date +%Y%m%d_%H%M%S).txt"
+```
+
+Order: Spirit → BGL → Thunderbird → HDFS, 18 jobs per dataset (9 N4 + 9 N6).
+Concurrency defaults to one and is configurable. Training/evaluation recipes,
+checkpoint selection and legacy test-label threshold optimization are unchanged.
+This scope change does not change prediction memory requirements. If N6 sources
+are unavailable, the existing `--normalization-controls` command runs only the
+36 N4 jobs using N4 sources; it does not produce N6 results.
+
+---
+
+## Historical combined 72-job campaign
 
 Extend the N6 controls with the existing Table 5 normalization recipes at N4:
 36 N6 controls + 12 post-training conversions + 12 tdBN fine-tunes + 12 BSPN
@@ -333,7 +375,7 @@ for exact recipes, dependency validation and verification evidence.
 
 ---
 
-## Combined 108-job campaign (Table 5 at N4 and N6)
+## Historical combined 108-job campaign (not the active scope)
 
 The full extension is **108 jobs**, not 108 additional to the 72 above:
 36 N6 controls + 24 post-training conversions + 24 fine-tunes + 24 distillations.

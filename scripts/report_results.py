@@ -53,14 +53,14 @@ def print_summary(rows, title, groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
-    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108'), default='all')
+    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108', 'table5'), default='all')
     parser.add_argument('--smoke', action='store_true', help='Report smoke only, never mixed with full runs')
     parser.add_argument('--root', type=Path, default=ROOT, help='Read another checkout/results root')
     args = parser.parse_args()
     root, warnings = args.root.resolve(), []
     depths = ((4, 6) if args.scope == 'all' else (6,) if args.scope in ('additional72', 'additional108')
-              else () if args.scope in ('normalization', 'normalization6') else (int(args.scope[1:]),))
-    norm_depths = ((4, 6) if args.scope in ('all', 'additional108') else
+              else () if args.scope in ('normalization', 'normalization6', 'table5') else (int(args.scope[1:]),))
+    norm_depths = ((4, 6) if args.scope in ('all', 'additional108', 'table5') else
                    (4,) if args.scope in ('normalization', 'additional72') else
                    (6,) if args.scope == 'normalization6' else ())
     print(f'SpikeLog results snapshot {datetime.now(timezone.utc).isoformat()} root={root}')
@@ -88,7 +88,7 @@ def main():
         if args.scope in ('n4', 'n6'):
             ids = {vid for vid in ids if vid.removeprefix('smoke_').startswith(
                 (f'ctrl_{args.scope}_', f'rev_{args.scope}_'))}
-        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108'):
+        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108', 'table5'):
             ids = {vid for vid in ids if vid in planned | supporting or (
                 args.scope in ('additional72', 'additional108') and vid.removeprefix('smoke_').startswith('rev_n6_'))}
         rows = [record(root, ds, vid, registry, warnings) for vid in sorted(ids | planned | supporting)]

@@ -14,6 +14,9 @@ def campaign_plan(dataset=None, depth=4, campaign='controls'):
         return [(*job, depth) for job in control_plan(dataset, depth)]
     if campaign == 'normalization':
         return [(*job, depth) for job in normalization_plan(dataset)]
+    if campaign == 'table5':
+        datasets = (dataset,) if dataset else N4_RATIOS
+        return [(*job, n) for ds in datasets for n in (4, 6) for job in normalization_plan(ds)]
     if campaign not in ('additional72', 'additional108') or depth != 6:
         raise ValueError('Combined campaigns require depth 6 controls')
     datasets = (dataset,) if dataset else N4_RATIOS
@@ -29,14 +32,21 @@ def campaign_id(dataset, seed, strategy, smoke=False, depth=4):
     return control_id(dataset, seed, strategy, smoke, depth)
 
 
-def preflight_sources(root, plan, smoke=False):
-    checked = set()
+def preflight_sources(root, plan, smoke=False, collect_errors=False):
+    checked, errors = set(), []
     for ds, _, seed, strategy, depth in plan:
         key = (ds, seed, depth)
         if strategy not in NORMALIZATION_SOURCES or key in checked:
             continue
         if get_status(str(root), ds, normalization_id(seed, strategy, smoke, depth)) == 'completed':
             continue
-        source_checkpoint(root, ds, seed, smoke, depth)
+        try:
+            source_checkpoint(root, ds, seed, smoke, depth)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            if not collect_errors:
+                raise
+            errors.append(f'{ds}/S1 N{depth} seed{seed}: {exc}')
         checked.add(key)
+    if errors:
+        raise ValueError('Source checkpoint preflight failed; no jobs launched:\n' + '\n'.join(errors))
     return checked

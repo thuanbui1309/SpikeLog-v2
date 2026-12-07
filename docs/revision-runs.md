@@ -743,4 +743,42 @@ Evidence: `/tmp/additional108-tests-final.log`,
 Isolated smoke checkout: `/tmp/spikelog-n6-smoke-7r7gokr5`.
 These reduced-budget smoke results are not research performance evidence.
 Full research training and Git publication are NOT RUN for this extension.
-Next action: authorized publication, then user-run full 108-job server queue.
+Historical next action superseded by the narrower Table 5 scope below; do not restart the 108-job queue for the active request.
+
+## Active scope: Table 5 only at N4 and N6
+
+2026-12-07: user narrows the next campaign to 72 normalization jobs only:
+24 conversion/evaluation, 24 fine-tunes and 24 student training jobs. Direct
+BSPN reuses S2 results at the matching depth. Do not dispatch S1/S2/random
+controls or retrain missing teachers. Preserve existing IDs/artifacts and
+within-recipe training/evaluation budgets. User will stop the 108-job launcher.
+
+Implementation: `--table5`, monitor `--campaign table5`, report `--scope table5`.
+Exactly 18 jobs/dataset, in Spirit/BGL/Thunderbird/HDFS order. Both normalization
+campaign locks are held; no controls are dispatched or archived. Startup validates
+all unique pending S1 sources at both depths. `--check-sources` performs the same
+validation read-only, collects all missing/incompatible sources and exits without
+prepare/dispatch/locks. Direct S2 is report-only, outside the 72-job denominator.
+Missing N6 teachers require a scope decision; they are never silently replaced by
+N4 teachers or automatically trained. The 36 N4-only jobs remain available via
+`--normalization-controls` if N6 sources are unavailable.
+
+Fine-tune remains 30 epochs/patience 10; student KD remains 80/patience 20;
+post-training conversion retains 100 calibration batches and no optimizer loop.
+No trainer, model, prediction memory behavior or evaluation protocol was changed.
+Verification: 33 targeted tests PASS (queue, dependency gates, legacy campaign
+regressions, progress and report); shell dry-run prints exactly 72 jobs.
+Independent read-only review PASS. All 24 existing smoke S1 sources passed
+source validation; replay skipped 72 completed normalization smoke jobs and
+monitor reported 72/72. Eight dataset/depth Table 5 groups are reported separately.
+All 1,479 smoke result files were hash-identical after replay/monitor/report.
+No new GPU training was run for this queue-only change. Shell syntax and diff
+checks PASS. Ruff passes excluding pre-existing import-order warnings (I001).
+
+Evidence: `/tmp/table5-tests.log`, `/tmp/table5-tests-final.log`,
+`/tmp/table5-dry-run.log`, `/tmp/table5-verification.log`,
+`/tmp/table5-replay.log`, `/tmp/table5-monitor.log`, `/tmp/table5-report.log`.
+User authorized a local commit of this change. Push and server training remain
+NOT RUN. Next action: publication when authorized, then server source preflight; do not
+resume the cancelled 108-job queue. Missing N6 sources remain a dependency,
+not authorization to add runs.
