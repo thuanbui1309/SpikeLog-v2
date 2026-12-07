@@ -15,6 +15,10 @@ elif [[ "${1:-}" == "--monitor-runs" ]]; then
 elif [[ "${1:-}" == "--report-results" ]]; then
     runner="scripts/report_results.py"
     shift
+elif [[ "${1:-}" == "--table5-60" ]]; then
+    runner="scripts/run_depth4_controls.py"
+    shift
+    set -- --campaign table5-60 "$@"
 elif [[ "${1:-}" == "--table5" ]]; then
     runner="scripts/run_depth4_controls.py"
     shift

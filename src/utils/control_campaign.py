@@ -8,12 +8,16 @@ from src.utils.registry import get_status
 
 def campaign_plan(dataset=None, depth=4, campaign='controls'):
     """Return (dataset, source, seed, strategy, model_depth) for every job."""
-    if depth not in (4, 6):
-        raise ValueError('Campaign depth must be 4 or 6')
+    if depth not in (2, 4, 6):
+        raise ValueError('Campaign depth must be 2, 4 or 6')
     if campaign == 'controls':
         return [(*job, depth) for job in control_plan(dataset, depth)]
     if campaign == 'normalization':
-        return [(*job, depth) for job in normalization_plan(dataset)]
+        return [(*job, depth) for job in normalization_plan(dataset) if depth != 2 or job[2] != 42]
+    if campaign == 'table5-60':
+        datasets = (dataset,) if dataset else N4_RATIOS
+        return [job for ds in datasets for n in (4, 2)
+                for job in campaign_plan(ds, n, 'normalization')]
     if campaign == 'table5':
         datasets = (dataset,) if dataset else N4_RATIOS
         return [(*job, n) for ds in datasets for n in (4, 6) for job in normalization_plan(ds)]

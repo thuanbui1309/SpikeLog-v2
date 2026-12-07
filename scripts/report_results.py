@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.utils.depth4_controls import N4_RATIOS, control_id, control_plan
 from src.utils.n4_archive import is_obsolete
-from src.utils.normalization_controls import normalization_id, normalization_plan
+from src.utils.normalization_controls import NORMALIZATION_SOURCES, normalization_id, normalization_plan
 from src.utils.result_report import METRICS, number, print_record, read_json, record
 
 
@@ -24,13 +24,25 @@ def control_summary(rows, dataset, smoke, depth=4):
     print_summary(rows, f'N{depth} SUMMARY {dataset}', groups)
 
 
+def normalization_result_id(dataset, seed, strategy, smoke, depth):
+    if depth == 2:
+        prefix = 'smoke_' if smoke else ''
+        if seed == 42:
+            return prefix + ('s2_spikelog_bspn' if strategy == 'direct' else NORMALIZATION_SOURCES[strategy])
+        if strategy == 'direct':
+            return prefix + f'rev_bspn_n2_seed{seed}_noprune_bs64'
+    if strategy == 'direct':
+        return control_id(dataset, seed, 'none', smoke, depth=depth)
+    return normalization_id(seed, strategy, smoke, depth)
+
+
 def normalization_summary(rows, dataset, smoke, depth=4):
-    groups = [(name, [normalization_id(seed, strategy, smoke, depth) for seed in (42, 1234, 2026)])
+    groups = [(name, [normalization_result_id(dataset, seed, strategy, smoke, depth) for seed in (42, 1234, 2026)])
               for name, strategy in [('Post-training conversion', 'posttraining'),
                                      ('Fine-tuned conversion', 'finetune'),
                                      ('BSPN + distillation', 'distill')]]
     groups.append((f'Direct BSPN (existing S2 N{depth})',
-                   [control_id(dataset, seed, 'none', smoke, depth=depth) for seed in (42, 1234, 2026)]))
+                   [normalization_result_id(dataset, seed, 'direct', smoke, depth) for seed in (42, 1234, 2026)]))
     print_summary(rows, f'TABLE 5 N{depth} {dataset}', groups)
 
 
@@ -53,14 +65,16 @@ def print_summary(rows, title, groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
-    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108', 'table5'), default='all')
+    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'normalization2'), default='all')
     parser.add_argument('--smoke', action='store_true', help='Report smoke only, never mixed with full runs')
     parser.add_argument('--root', type=Path, default=ROOT, help='Read another checkout/results root')
     args = parser.parse_args()
     root, warnings = args.root.resolve(), []
     depths = ((4, 6) if args.scope == 'all' else (6,) if args.scope in ('additional72', 'additional108')
-              else () if args.scope in ('normalization', 'normalization6', 'table5') else (int(args.scope[1:]),))
-    norm_depths = ((4, 6) if args.scope in ('all', 'additional108', 'table5') else
+              else () if args.scope in ('normalization', 'normalization6', 'normalization2', 'table5', 'table5-60') else (int(args.scope[1:]),))
+    norm_depths = ((4, 2) if args.scope == 'table5-60' else (2,) if args.scope == 'normalization2' else
+                   (2, 4, 6) if args.scope == 'all' else
+                   (4, 6) if args.scope in ('additional108', 'table5') else
                    (4,) if args.scope in ('normalization', 'additional72') else
                    (6,) if args.scope == 'normalization6' else ())
     print(f'SpikeLog results snapshot {datetime.now(timezone.utc).isoformat()} root={root}')
@@ -76,10 +90,15 @@ def main():
                          for _, _, seed, strategy in control_plan(ds, depth)} for depth in depths}
         for norm_depth in norm_depths:
             plans[f'normalization{norm_depth}'] = {normalization_id(seed, strategy, args.smoke, norm_depth)
-                                                  for _, _, seed, strategy in normalization_plan(ds)}
+                                                  for _, _, seed, strategy in normalization_plan(ds)
+                                                  if norm_depth != 2 or seed != 42}
         planned = set().union(*plans.values())
-        supporting = {control_id(ds, seed, 'none', args.smoke, depth=n)
+        supporting = {normalization_result_id(ds, seed, 'direct', args.smoke, n)
                       for n in norm_depths for seed in (42, 1234, 2026)}
+        if 2 in norm_depths:
+            supporting.update(normalization_result_id(ds, 42, strategy, args.smoke, 2)
+                              for strategy in NORMALIZATION_SOURCES)
+            print(f'{ds}: N2 seed42 uses historical variant IDs; seed provenance is historical, not newly verified. Missing artifacts remain NA.')
         found = set(registry) | ({p.name for p in folder.iterdir() if p.is_dir()} if folder.exists() else set())
         hidden = sorted(vid for vid in found if is_obsolete(vid))
         if hidden:
@@ -88,7 +107,7 @@ def main():
         if args.scope in ('n4', 'n6'):
             ids = {vid for vid in ids if vid.removeprefix('smoke_').startswith(
                 (f'ctrl_{args.scope}_', f'rev_{args.scope}_'))}
-        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108', 'table5'):
+        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'normalization2'):
             ids = {vid for vid in ids if vid in planned | supporting or (
                 args.scope in ('additional72', 'additional108') and vid.removeprefix('smoke_').startswith('rev_n6_'))}
         rows = [record(root, ds, vid, registry, warnings) for vid in sorted(ids | planned | supporting)]

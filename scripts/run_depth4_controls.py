@@ -53,17 +53,24 @@ def execute(job, smoke, dry_run=False, prepare=False, depth=4):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
-    parser.add_argument('--depth', type=int, choices=(4, 6))
-    parser.add_argument('--campaign', choices=('controls', 'normalization', 'additional72', 'additional108', 'table5'), default='controls')
+    parser.add_argument('--depth', type=int, choices=(2, 4, 6))
+    parser.add_argument('--campaign', choices=('controls', 'normalization', 'additional72', 'additional108', 'table5', 'table5-60'), default='controls')
     parser.add_argument('--workers', type=positive, help='Default: N4 controls=2, other campaigns=1')
+    parser.add_argument('--wait-for-current', action='store_true',
+                        help='Table5-60 only: wait for existing normalization queues to release their locks')
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--check-sources', action='store_true', help='Validate pending source checkpoints without running jobs')
     parser.add_argument('--job', type=int, choices=range(27), help=argparse.SUPPRESS)
     parser.add_argument('--prepare', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.campaign == 'table5' and args.depth is not None:
-        parser.error('table5 includes both N4 and N6; omit --depth')
+    if args.campaign in ('table5', 'table5-60') and args.depth is not None:
+        parser.error('Combined Table 5 campaigns have fixed depths; omit --depth')
+    if args.depth == 2 and args.campaign != 'normalization':
+        parser.error('Depth 2 is only available for normalization seeds 1234/2026')
+    if args.wait_for_current and (args.campaign != 'table5-60' or args.dry_run or
+                                 args.check_sources or args.job is not None or args.prepare):
+        parser.error('--wait-for-current requires the table5-60 launcher')
     if args.check_sources and (args.dry_run or args.job is not None or args.prepare):
         parser.error('--check-sources cannot be combined with dry-run/internal worker options')
     if args.depth is None:
@@ -94,17 +101,21 @@ def main():
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, interrupted)
+    if args.wait_for_current:
+        preflight_sources(ROOT, plan, args.smoke, collect_errors=True)
+        print('[waiting] Existing normalization queues finish first; no workers launched while waiting.', flush=True)
     with ExitStack() as locks:
         campaigns = ([f'depth{args.depth}-controls'] if args.campaign == 'controls' else
                      [f'normalization-n{args.depth}'] if args.campaign == 'normalization' else
                      ['normalization-n4', 'normalization-n6'] if args.campaign == 'table5' else
+                     ['normalization-n2', 'normalization-n4'] if args.campaign == 'table5-60' else
                      ['depth6-controls', 'normalization-n4'] +
                      (['normalization-n6'] if args.campaign == 'additional108' else []))
         for name in sorted(campaigns):
-            locks.enter_context(file_lock(ROOT / f'results/.{name}.lock', blocking=False))
+            locks.enter_context(file_lock(ROOT / f'results/.{name}.lock', blocking=args.wait_for_current))
         # N6 sources in additional108 are produced by the first phase.
         external = [job for job in plan if job[4] == 4] if args.campaign == 'additional108' else plan
-        preflight_sources(ROOT, external, args.smoke, collect_errors=args.campaign == 'table5')
+        preflight_sources(ROOT, external, args.smoke, collect_errors=args.campaign in ('table5', 'table5-60'))
         if args.campaign == 'controls' and args.depth == 4:
             archive_superseded(ROOT, smoke=args.smoke)
         label = f'N{args.depth}' if args.campaign == 'controls' else args.campaign
@@ -125,7 +136,7 @@ def main():
                         continue
                     command = [sys.executable, '-u', str(Path(__file__).resolve()),
                                '--campaign', args.campaign, '--dataset', ds, '--job', str(index)]
-                    if args.campaign != 'table5':
+                    if args.campaign not in ('table5', 'table5-60'):
                         command.extend(['--depth', str(args.depth)])
                     if args.smoke:
                         command.append('--smoke')
@@ -133,7 +144,7 @@ def main():
                 if jobs and not prepared:
                     prep = [sys.executable, '-u', str(Path(__file__).resolve()), '--campaign', args.campaign,
                             '--dataset', ds, '--prepare']
-                    if args.campaign != 'table5':
+                    if args.campaign not in ('table5', 'table5-60'):
                         prep.extend(['--depth', str(args.depth)])
                     if args.smoke:
                         prep.append('--smoke')

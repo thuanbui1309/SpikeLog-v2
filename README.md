@@ -301,9 +301,60 @@ See [N6 runbook](docs/revision-runs.md#n6-controls-36-additional-runs).
 
 ---
 
-## Active campaign: Table 5 only, N4 and N6 (72 jobs)
+## Active campaign: Table 5 N4 plus N2 seeds 1234/2026 (60 jobs)
 
-The current scope excludes N6 controls. Across four datasets and three seeds:
+**36 existing N4 jobs + 24 additional N2 jobs**, no N6 and no new controls.
+N4 uses seeds42/1234/2026; N2 adds only seeds1234/2026 across all four datasets.
+The total contains 20 conversion/evaluation jobs, 20 fine-tunes (up to 30 epochs)
+and 20 student trainings (up to 80 epochs). All existing IDs and protocols remain
+unchanged; completed jobs skip and interrupted jobs resume.
+
+N2 sources must be completed matching S1 checkpoints
+`rev_ln_n2_seed1234_bs64` / `rev_ln_n2_seed2026_bs64` in each dataset. Config,
+data hashes and checkpoint hashes are validated; missing sources stop startup
+without training replacements. Source files on the server must pass preflight;
+local tests do not establish availability of those server artifacts.
+
+**Leave the current N4 queue running.** In another terminal, after updating code:
+
+```bash
+bash run.sh --table5-60 --check-sources
+bash run.sh --table5-60 --workers 1 --wait-for-current
+```
+
+The second command checks sources, then waits for the normalization campaign
+locks. It launches no GPU workers during the wait. When the existing queue exits,
+it rechecks sources, skips completed jobs and runs remaining jobs. If the old
+queue failed, its unfinished jobs are eligible for retry as well. Ctrl+C in this
+waiting terminal stops only the waiter; it does not signal the existing queue.
+Without `--wait-for-current`, overlapping queues fail immediately. No running
+process has its in-memory job list modified.
+
+Monitor all 60 jobs and export results:
+
+```bash
+bash run.sh --monitor-runs --campaign table5-60
+bash run.sh --report-results --scope table5-60 \
+  | tee "table5-n2-n4-$(date +%Y%m%d_%H%M%S).txt"
+```
+
+Per dataset (Spirit → BGL → Thunderbird → HDFS), pending N4 jobs precede N2.
+The report shows N2 and N4 separately, with seed42/1234/2026 and sample SD. N2
+seed42 reuses the historical `abl_posttraining`, `abl_finetune_tdbn`, `abl_kd_bspn`
+result folders; its historical seed provenance is explicitly marked. Direct BSPN
+uses `s2_spikelog_bspn` (historical N2 seed42), `rev_bspn_n2_seed*_noprune_bs64`
+(N2 new seeds), and existing `ctrl_n4_s2_seed*_bs64`. These supporting rows are
+outside the 60-job denominator. Missing results stay NA; no metrics are invented.
+
+Only the additional 24 jobs: `bash run.sh --normalization-controls --depth 2`.
+Report them with `--scope normalization2`, monitor with
+`--campaign normalization --depth 2`. The existing N4-only command is unchanged.
+
+---
+
+## Historical Table 5 N4 and N6 campaign (72 jobs, superseded)
+
+This superseded scope excluded N6 controls. Across four datasets and three seeds:
 
 | Table 5 row | N4 | N6 | New jobs |
 |---|---:|---:|---:|

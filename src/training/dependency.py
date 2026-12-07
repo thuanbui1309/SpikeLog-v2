@@ -1,7 +1,7 @@
-"""Validate manifest-backed N4/N6 dependencies without generated variant YAML files."""
+"""Validate manifest-backed N2/N4/N6 dependencies without generated variant YAML files."""
 
-from copy import deepcopy
 import hashlib
+from copy import deepcopy
 from pathlib import Path
 
 from src.utils.common import load_config
@@ -28,7 +28,7 @@ def load_source_config(config, project_root, legacy_variant):
     if (source["variant"]["id"] != record["variant_id"] or
             source["dataset"]["name"] != config["dataset"]["name"] or
             source_seed != target_seed or source["model"].get("layers") != config["model"].get("layers") or
-            config["model"].get("layers") not in (4, 6) or source["model"].get("norm") != "layernorm"):
+            config["model"].get("layers") not in (2, 4, 6) or source["model"].get("norm") != "layernorm"):
         raise ValueError("Source checkpoint config mismatch: variant/dataset/seed/depth LayerNorm")
     path = source_checkpoint_path(config, project_root, legacy_variant)
     digest = hashlib.sha256()
@@ -43,6 +43,7 @@ def load_source_config(config, project_root, legacy_variant):
 def load_conversion_state(model_dir, config, project_root):
     """Read and validate the atomic calibration/conversion checkpoint, if present."""
     import torch
+
     from src.training.checkpoint import training_identity
 
     path = Path(model_dir) / "conversion_state.pt"

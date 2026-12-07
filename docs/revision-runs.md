@@ -782,3 +782,38 @@ User authorized a local commit of this change. Push and server training remain
 NOT RUN. Next action: publication when authorized, then server source preflight; do not
 resume the cancelled 108-job queue. Missing N6 sources remain a dependency,
 not authorization to add runs.
+
+## Active scope: N4 normalization plus two additional N2 seeds (60 jobs)
+
+2026-12-07: user authorizes adding 24 Table 5 N2 jobs (seeds1234/2026 only)
+to the 36 N4 normalization jobs already running. No N6, controls, seed42 retraining,
+new training hyperparameters or evaluation changes. S1 N2 dependencies are the
+existing revision LayerNorm checkpoints, not N4/N6 sources or S3 variants.
+Implement `--table5-60 --wait-for-current` to let the current N4 queue release
+its campaign lock before dispatching more work; retain all job IDs/artifacts.
+N2 historical seed42 metrics and existing Direct S2 are supporting report rows,
+never new jobs. Missing historical metrics remain NA. No in-memory hot append:
+a second launcher preflights pending sources, waits for the old normalization
+locks to be released, then rechecks and resumes/skips the 60-job plan. It starts
+no GPU workers while waiting. If the old queue failed, unfinished jobs remain
+eligible for retry. Ctrl+C on the waiter preserves the existing queue lock.
+
+Verification PASS: 39 queue/report/regression tests; 27 trainer/source tests
+including real two-block conversion, fine-tuning, KD, exact interrupted resume
+and cross-depth rejection. Final 10-test rerun includes the added signal-cancel
+wait test. Independent read-only review PASS. Shell dry-run emits exactly 60
+jobs (36 N4,24 N2); 144 existing N4/N6 full/smoke configurations compare equal to
+the previous commit. Ruff PASS excluding existing I001 import-order warnings;
+shell syntax and diff checks PASS. No full-budget training or server processes
+were run/modified here; server source availability remains subject to preflight.
+
+Evidence: `/tmp/table5-60-tests.log`, `/tmp/table5-60-trainers.log`,
+`/tmp/table5-60-final-tests.log`, `/tmp/table5-60-dry-run.log`,
+`/tmp/table5-60-config-preservation.log`.
+Publication authorized by the user for this 60-job extension. The user will
+Ctrl+C the existing queue, pull the update, then run
+`bash run.sh --table5-60 --workers 1`. Completed jobs skip; interrupted jobs
+resume. Alternatively, `--wait-for-current` can leave an old N4 queue running
+and wait for it to release its campaign lock. Server training remains user-run.
+Monitor/report scope is `table5-60`; N2-only scope is `normalization2`
+(monitor campaign normalization, depth2).
