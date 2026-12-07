@@ -451,3 +451,296 @@ Verification of display correction: 19 monitor/queue tests PASS, including wrapp
 stdout with controlling terminal 80x24. A real local 80x24 PTY refreshed repeatedly
 and restored screen/cursor after Ctrl+C. Lint/diff checks and independent review
 PASS. Server tmux rendering remains user runtime verification; no training rerun.
+
+## N6 controls: 36 additional runs
+
+Approved scope: Spirit → BGL → Thunderbird → HDFS, nine jobs per dataset.
+Each dataset runs S2, random, then S1, with seeds 42/1234/2026 per family.
+All full configurations use N=6 and batch64. Random keep ratios are
+Spirit=.70, BGL=.70, Thunderbird=.90, HDFS=.60. Existing N6 L1 sweeps are
+reused in reports, never retrained by this command.
+
+S1 loads `s1_spikelog_sdsa.yaml`; S2 loads `s2_spikelog_bspn.yaml`.
+The original model fields, optimizer, training budget, early stopping and
+prediction protocol are preserved, with depth raised to six and campaign
+seed/batch/gradient telemetry set. These are unpruned architectures, with
+no pruner instantiated. Random loads the corresponding S3 recipe and uses
+random selection after each of the six blocks. S1/S2 retain 50 epochs and
+clip=5; random retains 80 epochs and clip=1. HDFS S2 retains lr=1e-4.
+Therefore these are original-recipe comparisons, not a matched-training
+ablation isolating pruning or normalization. Legacy test-label threshold
+optimization is unchanged; results remain exploratory.
+
+New IDs are `ctrl_n6_s1_seed*_bs64`, `ctrl_n6_s2_seed*_bs64`, and
+`ctrl_n6_random_kr*_seed*_bs64`. No old artifacts are archived or deleted
+by N6. N4 CLI defaults and complete configuration identities remain unchanged.
+The shared launcher lives in `scripts/run_depth4_controls.py` and accepts
+`--depth 6`; `run.sh` supplies this automatically for `--depth6-controls`.
+N6 has a separate campaign lock and prepare log; per-dataset preparation
+still shares the data lock. Default concurrency is **one worker**; `--workers`
+is configurable. Each dataset must finish all nine jobs before the next.
+A failure stops dispatch, drains active workers and exits with the failed IDs.
+Rerunning skips completed jobs and resumes committed checkpoints.
+
+```bash
+bash run.sh --depth6-controls --dry-run
+bash run.sh --depth6-controls --workers 1
+# Separate terminal; Ctrl+C here stops only the monitor:
+bash run.sh --monitor-runs --depth 6
+bash run.sh --report-results --scope n6
+bash run.sh --report-results --scope n6 | tee "n6-results-$(date +%Y%m%d_%H%M%S).txt"
+# Optional technical smoke only; separate smoke IDs and reduced budget:
+bash run.sh --depth6-controls --smoke --workers 1
+```
+
+Verification (2026-12-07): 37 targeted tests PASS (N4/N6 recipes and source
+initialization, queue/barriers, skip, report/monitor, archive and checkpoint
+resume). S1/S2/random N6 interrupted training matches uninterrupted model,
+optimizer, scheduler and RNG states on tiny CPU fixtures, with 0/2 loader workers.
+All 72 N4 full/smoke configuration identities match the pre-change HEAD exactly.
+Independent read-only review found no actionable issue; syntax/lint/diff PASS.
+
+Real GPU smoke: 36/36 train+predict jobs PASS on RTX 4060 Laptop, one worker,
+2 epochs × 2 batches, 16 test samples and 2 references; all scores/losses finite.
+The immediate replay skips 36/36 without modifying smoke artifacts. SHA256 of
+all 1,863 pre-existing result files is unchanged. Smoke checkout:
+`/tmp/spikelog-n6-smoke-7r7gokr5`; validation logs:
+`/tmp/spikelog-n6-tests-final.log`, `/tmp/spikelog-n6-smoke.log`,
+`/tmp/spikelog-n6-smoke-verification.log`. Temporary paths are local evidence,
+not manuscript results. Full research training is NOT RUN locally.
+
+Synthetic full-shape prediction helper check PASS for S2/random/S1 N6:
+B=64, references=30, T=100, D=300; two consecutive `_batch_compare` calls
+per model return finite scores. Peak allocated CUDA memory was approximately
+7,951 MiB per strategy on this local GPU. This uses synthetic tensors and
+untrained models, not a full-dataset evaluation or a guarantee against OOM with
+concurrent jobs. Keep the N6 default at one worker for initial server execution.
+Evidence: `/tmp/spikelog-n6-memory.log`.
+
+Implementation complete locally; Git publication has not been performed.
+Next action: publish when authorized, then user runs the full N6 server queue.
+
+## Additional 72 jobs: N6 controls + N4 Table 5
+
+Approved scope (2026-12-07): retain the 36 N6 controls above and add 36 N4
+normalization jobs. Seeds 42/1234/2026, full batch64, four datasets:
+
+| New family | Depth | Jobs | Original recipe |
+| --- | --- | ---: | --- |
+| S1 / S2 / random controls | 6 | 36 | Original recipes described above |
+| Post-training conversion | 4 | 12 | `abl_posttraining`: calibration, fixed-affine conversion, evaluation; no training |
+| Fine-tuned conversion | 4 | 12 | `abl_finetune_tdbn`: LN to tdBN, original max30 epochs |
+| BSPN + distillation | 4 | 12 | `abl_kd_bspn`: frozen S1 teacher, BSPN student, original max80 epochs |
+
+Total: 72 new jobs, including 60 training jobs and 12 conversion/evaluation jobs.
+Reuse the 12 completed `ctrl_n4_s1_seed*_bs64` source checkpoints, matched by
+dataset and seed. Table 5 reports the existing 12 `ctrl_n4_s2_seed*_bs64` results
+as Direct BSPN; those are not new jobs and do not increment the campaign count.
+The report displays incomplete supporting results as NA rather than retraining.
+
+New normalization IDs are `abl_n4_posttraining_seed*_bs64`,
+`abl_n4_finetune_seed*_bs64`, and `abl_n4_distill_seed*_bs64`.
+Source recipes, normalization formulae, objective, calibration, reference sampling,
+checkpoint selection and legacy test-label threshold optimization are preserved.
+Only depth, seed, batch and the explicit matching checkpoint source are configured.
+The legacy fine-tune `bn_freeze_epoch` implementation calls `_freeze_bn` before
+`_finetune_epoch`, whose `model.train()` restores training mode. This existing
+behavior is preserved for recipe compatibility; do not describe these runs as
+having verified frozen BN running statistics. Fixing that behavior would define
+a separate recipe and is outside this extension.
+Original recipe training budgets differ: these are not matched-budget causal
+ablations. Historical test inspection and threshold optimization remain limitations.
+
+`src/utils/normalization_controls.py` checks completed, unlocked S1 status,
+manifest model/training/data/seed/variant identity and processed-data SHA256.
+The source checkpoint SHA256 and complete source config are recorded in the new
+manifest and checked again by `src/training/dependency.py` when loaded. Pending
+jobs are checked before dispatch; completed jobs skip without requiring their
+source to remain available. Missing or incompatible sources fail explicitly;
+there is no automatic teacher training, fallback to seed42 or artifact overwrite.
+
+`src/utils/control_campaign.py` defines the combined plan. For each dataset,
+queue nine N6 controls followed by nine N4 normalization jobs. Finish all 18
+before advancing Spirit → BGL → Thunderbird → HDFS. The shared launcher holds
+both campaign locks, preventing overlap with standalone N6/normalization queues.
+Default one worker; `--workers` changes concurrency. Failure stops dispatch,
+drains active workers and names failed IDs. Ctrl+C preserves committed epochs.
+
+Conversion stores calibration and initial converted weights atomically in
+`conversion_state.pt`. Fine-tuning and distillation use epoch checkpoints with
+model/best weights, optimizer, scheduler, RNG and history. Identity checks reject
+changed config, data or source checkpoint on resume. Existing legacy calls keep
+their recipe behavior; resumability is enabled for the new manifest-backed jobs.
+
+```bash
+# Review all 72 configs; does not require source checkpoints or train:
+bash run.sh --additional72 --dry-run
+# Full run, or restart after interruption:
+bash run.sh --additional72 --workers 1
+# Separate terminal, live refresh; Ctrl+C stops only the monitor:
+bash run.sh --monitor-runs --campaign additional72
+# Complete per-seed results plus three-seed summaries:
+bash run.sh --report-results --scope additional72
+bash run.sh --report-results --scope additional72 | tee "additional72-results-$(date +%Y%m%d_%H%M%S).txt"
+# Optional: only the N4 normalization extension:
+bash run.sh --normalization-controls --workers 1
+bash run.sh --monitor-runs --campaign normalization
+bash run.sh --report-results --scope normalization
+```
+
+`--dataset spirit` limits execution/report/monitor to one dataset. Technical
+`--smoke` jobs use separate IDs, two epochs/two batches, 16 test samples and two
+references; they require matching completed smoke S1 N4 sources. Smoke is not
+research evidence and does not create or replace full-budget source experiments.
+
+Verification (2026-12-07): 55-test targeted suite PASS, followed by all eight
+campaign tests PASS after the final prepare-dependency regression fix and dry-run
+labels. Eleven trainer tests within that suite verify exact interrupted versus
+uninterrupted CPU states (model, best checkpoint, optimizer, scheduler, RNG and
+history except timing), completed retry, calibration cache, source hashes and
+converted N4 prediction loading. Shell dry-run produces exactly 72 jobs, 12
+zero-epoch fixed-affine conversions and 36 explicit S1 checkpoint dependencies.
+Independent review confirmed the prepare-dependency fix; syntax/lint/diff PASS.
+
+GPU smoke PASS: 36 new N4 normalization jobs completed train/convert + prediction;
+the combined campaign reuses the 36 previously verified N6 smoke jobs. All 72
+have finite outputs, correct depth/seed/source identity, and completed status.
+Replay skips all 72; monitor reports 72/72; the report contains all four N6 and
+Table 5 summaries. Existing Direct BSPN smoke results may be NA in this isolated
+fixture, as they are reused supporting results, not part of the new 72 jobs.
+Replay, monitor and report leave smoke artifacts unchanged. All 1,863 original
+workspace result files retain their SHA256; referenced S1 weights retain the
+SHA256 recorded by each normalization job.
+
+Evidence: `/tmp/additional72-tests-final.log`,
+`/tmp/additional72-final-regression.log`, `/tmp/additional72-smoke.log`,
+`/tmp/additional72-verification.log`, `/tmp/additional72-dry-run.log`,
+`/tmp/additional72-monitor.log`, `/tmp/additional72-report.log`.
+Temporary smoke checkout: `/tmp/spikelog-n6-smoke-7r7gokr5`.
+These are technical checks, not research results. Full research training is
+NOT RUN locally. Git commit/push has not been performed for this extension.
+Next action: authorized publication, then user-run full server campaign.
+
+## Additional 108 jobs: Table 5 at N4 and N6
+
+Approved extension (2026-12-07): add 36 N6 normalization jobs to the 72-job
+campaign. There are 108 unique jobs in total, not 108 plus 72:
+
+| Family | N4 new jobs | N6 new jobs | Total |
+| --- | ---: | ---: | ---: |
+| Original S1 / S2 / random controls | 0 | 36 | 36 |
+| Post-training conversion | 12 | 12 | 24 |
+| Fine-tuned conversion | 12 | 12 | 24 |
+| BSPN + distillation | 12 | 12 | 24 |
+| Total | 36 | 72 | 108 |
+
+84 jobs have training loops; 24 only calibrate, convert and evaluate. Full batch
+size is 64, seeds are 42/1234/2026. Existing S1 N4 sources and S2 N4 results are
+reused. S1 N6 teachers and S2 N6 Direct BSPN results come from the 36 N6 controls
+already included in this campaign. No teachers or Direct BSPN jobs are duplicated.
+N4 and N6 Table 5 summaries stay separate in reports.
+
+New N6 normalization IDs are `abl_n6_posttraining_seed*_bs64`,
+`abl_n6_finetune_seed*_bs64`, and `abl_n6_distill_seed*_bs64`. The original 72
+IDs/configs remain intact. Their completed jobs skip and checkpoints resume under
+`--additional108`. Existing `--additional72` retains its previous scope and order.
+
+`campaign_plan` records the actual depth on each job. For each dataset, the
+launcher completes nine N6 controls before dispatching any of its 18 N4/N6
+normalization jobs. Child worker indexes retain their positions 0 through 26 in
+the dataset plan. The barrier requires completed registry records, not just exit
+zero. Only after all 27 jobs finish does it advance Spirit → BGL → Thunderbird
+→ HDFS. Default one worker; concurrency is configurable within each phase.
+
+Startup preflight validates external N4 S1 sources for pending jobs. N6 source
+validation is deferred until the control phase completes, then runs before
+normalization dispatch and again inside the worker. Validation checks matching
+depth, seed, dataset, exact original S1 recipe, processed-data and checkpoint
+hashes. The preflight cache keys include depth. The combined queue holds locks
+for N6 controls and both normalization depths; overlapping campaign launchers
+cannot race. The standalone N6 normalization command requires completed N6
+sources immediately and never creates teachers itself.
+
+### Training and evaluation synchronization audit
+
+The complete resolved `training`, `data`, `detection`, conversion and distillation
+settings are identical between N4 and N6 of the same normalization family.
+Changes are limited to model depth, run ID/experiment kind and matching source
+checkpoint ID. S1/S2 controls similarly retain their original recipes. The
+following values come from resolved configs and the actual trainer code, not
+only YAML comments:
+
+| Recipe | Max epochs | Early-stop patience | Initial LR | Gradient clip | LR floor |
+| --- | ---: | ---: | --- | ---: | --- |
+| S1 LayerNorm | 50 | 15; HDFS 20 | 5e-4 | 5 | 1e-6 |
+| S2 Direct BSPN | 50 | 15; HDFS 20 | 5e-4; HDFS 1e-4 | 5 | 1e-6 |
+| Random S3 | 80 | 20 | 5e-4 | 1 | 1e-6 |
+| Post-training conversion | 0 | N/A | N/A | N/A | N/A |
+| Fine-tuned conversion | 30 | 10 | 1e-5 | 1 | 1e-7 |
+| BSPN distillation | 80 | 20 | 1e-4 | 1 | 1e-6 |
+
+All training recipes use Adam with weight decay .01. The scheduler is
+ReduceLROnPlateau, mode=min, factor=.5, scheduler patience=3. Fine-tune and KD
+scheduler settings are instantiated in their trainers; fine-tune's 1e-7 floor
+is preserved. S1's explicit variant LR overrides the HDFS dataset LR, so S1
+HDFS remains 5e-4 whereas S2 HDFS is 1e-4. Conversion calibration uses 100
+batches. KD uses alpha=.5 with MSE representation distillation and MSE task loss;
+checkpoint/early-stopping selection monitors the combined training loss. Other
+training recipes select minimum task training loss. No validation-based
+checkpoint-selection change is introduced.
+
+Early stopping can finish before the maximum epochs and can differ across
+seeds/depths; equal configuration does not imply equal actual epoch counts.
+Resume restores scheduler, optimizer, RNG, epoch, best loss and patience counter.
+No full configuration has smoke-only max_batches/max_samples limits.
+
+Evaluation remains the existing `predict` pipeline: matching dataset/seed,
+30 comparisons per reference pool, the same score aggregation and test labels,
+and a 200-point threshold grid maximizing F1 (beta=1). The current prediction
+call uses `_threshold_search`'s default 200 and does not use the YAML
+`threshold_steps: 100`; this pre-existing behavior is preserved. Test-label
+threshold optimization remains exploratory. The existing fine-tune BN-freeze
+limitation documented above also remains unchanged. Differences between recipe
+budgets are explicit, so these are not matched-budget causal ablations.
+
+```bash
+bash run.sh --additional108 --dry-run
+bash run.sh --additional108 --workers 1
+# Separate terminal:
+bash run.sh --monitor-runs --campaign additional108
+bash run.sh --report-results --scope additional108 \
+  | tee "additional108-results-$(date +%Y%m%d_%H%M%S).txt"
+# Optional: only the 36 N6 normalization jobs:
+bash run.sh --normalization-controls --depth 6 --workers 1
+bash run.sh --monitor-runs --campaign normalization --depth 6
+bash run.sh --report-results --scope normalization6
+```
+
+Use `--dataset spirit` to restrict a command. Smoke uses separate IDs and reduced
+budgets, including matching smoke source checkpoints; it is technical validation.
+
+Verification complete (2026-12-07): 69 targeted tests PASS; seven 108-campaign
+tests PASS including the subsequent full-budget contract guard. The 18 trainer
+tests cover N4/N6 exact resume, prediction loading, conversion retry and rejection
+of cross-depth source checkpoints. All 72 N4 full/smoke configs match their
+pre-extension snapshots. Shell dry-run lists 108 jobs, including 24 zero-epoch
+conversions and 36 explicit source dependencies at each depth. Independent source
+review found no new issue; syntax/lint/diff checks PASS.
+
+All 36 new N6 normalization GPU smoke jobs PASS, with finite scores/losses and
+matching teacher hashes. Together with the previously verified 72 smoke jobs,
+108/108 are completed (27 per dataset). Replay skips 108, monitor counts 108/108,
+and reports contain separate complete normalization groups at both depths.
+Replay/monitor/report leave smoke artifacts unchanged. SHA256 checks confirm all
+1,863 original workspace result files remain unchanged.
+
+Evidence: `/tmp/additional108-tests-final.log`,
+`/tmp/additional108-budget-regression.log`,
+`/tmp/normalization-n4-n6-resume-tests.log`,
+`/tmp/additional108-recipe-audit.json`, `/tmp/additional108-dry-run.log`,
+`/tmp/additional108-smoke.log`, `/tmp/additional108-verification.log`,
+`/tmp/additional108-monitor.log`, `/tmp/additional108-report.log`.
+Isolated smoke checkout: `/tmp/spikelog-n6-smoke-7r7gokr5`.
+These reduced-budget smoke results are not research performance evidence.
+Full research training and Git publication are NOT RUN for this extension.
+Next action: authorized publication, then user-run full 108-job server queue.

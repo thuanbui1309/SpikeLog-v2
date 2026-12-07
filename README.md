@@ -267,7 +267,7 @@ Stop any old runner before switching to the parallel launcher.
 ```bash
 bash run.sh --depth4-controls --workers 2  # configurable; use 1 for sequential
 bash run.sh --monitor-runs               # live worker epochs/batches; refresh every 2s
-bash run.sh --report-results             # all available full results + N4 status
+bash run.sh --report-results             # all available full results + N4/N6 status
 bash run.sh --report-results --scope n4   # N4 controls + existing N4 L1 sweep
 bash run.sh --report-results | tee "results-report-$(date +%Y%m%d_%H%M%S).txt"
 ```
@@ -276,6 +276,92 @@ Reports are read-only, separate historical/smoke evidence, and show missing resu
 explicitly. A failed job stops further dispatch; active jobs finish before exit.
 Worker count does not guarantee available GPU/host memory or linear speedup.
 See [the runbook](docs/revision-runs.md#parallel-n4-queue-and-terminal-result-report).
+
+---
+
+## N6 controls
+
+Run 36 additional controls, preserving original S1/S2 recipes at six SDSA blocks
+and S3 random pruning. Seeds: 42/1234/2026; batch64. Dataset order:
+Spirit → BGL → Thunderbird → HDFS. Random KR: .70/.70/.90/.60 respectively.
+Existing L1 N6 results are reused. N6 uses separate IDs, skips completed jobs,
+resumes checkpoints, and leaves previous artifacts untouched. Default: one worker.
+
+```bash
+bash run.sh --depth6-controls --dry-run
+bash run.sh --depth6-controls --workers 1
+bash run.sh --monitor-runs --depth 6
+bash run.sh --report-results --scope n6
+```
+
+S1/S2 retain their original 50-epoch recipe; random retains S3's 80-epoch recipe.
+Interpret this as an original-recipe comparison, not an isolated pruning ablation.
+Full prediction needs more memory than reduced smoke; worker count is configurable.
+See [N6 runbook](docs/revision-runs.md#n6-controls-36-additional-runs).
+
+---
+
+## Combined 72-job campaign
+
+Extend the N6 controls with the existing Table 5 normalization recipes at N4:
+36 N6 controls + 12 post-training conversions + 12 tdBN fine-tunes + 12 BSPN
+student distillations. This is **60 training jobs and 12 conversion/evaluation jobs**.
+Reuse the 12 completed original S1 N4 checkpoints, matched by dataset and seed;
+reuse the 12 original S2 N4 results for Direct BSPN in the report.
+These reused experiments are not included in the 72 new jobs.
+
+Each dataset runs its nine N6 controls followed by nine N4 normalization jobs,
+then advances to the next dataset: Spirit → BGL → Thunderbird → HDFS.
+Default concurrency: one worker, configurable. Pending dependencies are checked
+before dispatch; a missing or incompatible S1 checkpoint stops the queue.
+No source checkpoint is trained automatically or overwritten.
+
+```bash
+bash run.sh --additional72 --dry-run
+bash run.sh --additional72 --workers 1
+# Separate terminal:
+bash run.sh --monitor-runs --campaign additional72
+bash run.sh --report-results --scope additional72
+bash run.sh --report-results --scope additional72 | tee "additional72-results-$(date +%Y%m%d_%H%M%S).txt"
+```
+
+Rerun the same command to skip completed jobs and resume committed epochs.
+To run only the 36 N4 normalization jobs, use `--normalization-controls`;
+monitor with `--campaign normalization`, report with `--scope normalization`.
+See [72-job runbook](docs/revision-runs.md#additional-72-jobs-n6-controls--n4-table-5)
+for exact recipes, dependency validation and verification evidence.
+
+---
+
+## Combined 108-job campaign (Table 5 at N4 and N6)
+
+The full extension is **108 jobs**, not 108 additional to the 72 above:
+36 N6 controls + 24 post-training conversions + 24 fine-tunes + 24 distillations.
+Thus 84 jobs have a training loop and 24 only convert/evaluate. All 72 previous
+IDs are reused, so completed jobs skip and interrupted jobs resume.
+
+Per dataset: finish nine N6 controls, then run nine N4 and nine N6 normalization
+jobs. This barrier makes matching N6 S1 sources available before conversion/KD.
+The four datasets remain Spirit → BGL → Thunderbird → HDFS. Reuse the existing
+S1 N4 sources; each Table 5 depth reports its own S2 results as Direct BSPN.
+Default one worker, configurable; no original artifacts are overwritten.
+
+```bash
+bash run.sh --additional108 --dry-run
+bash run.sh --additional108 --workers 1
+# Separate terminal:
+bash run.sh --monitor-runs --campaign additional108
+bash run.sh --report-results --scope additional108 \
+  | tee "additional108-results-$(date +%Y%m%d_%H%M%S).txt"
+# Only Table 5 N6, after S1 N6 checkpoints are completed:
+bash run.sh --normalization-controls --depth 6 --workers 1
+bash run.sh --monitor-runs --campaign normalization --depth 6
+bash run.sh --report-results --scope normalization6
+```
+
+Epochs, early stopping, optimizer/scheduler and evaluation match between N4 and
+N6 within each recipe. Different recipes retain different budgets; see the
+[108-job protocol audit](docs/revision-runs.md#additional-108-jobs-table-5-at-n4-and-n6).
 
 ---
 

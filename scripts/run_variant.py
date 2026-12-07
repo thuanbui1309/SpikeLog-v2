@@ -154,6 +154,8 @@ def run_variant(
     pilot_seed: int | None = None,
     depth4_control: tuple | None = None,
     pilot_strategy: str = "context_l1",
+    depth_control: tuple | None = None,
+    normalization_control: tuple | None = None,
 ):
     """Run a single (variant, dataset) experiment."""
     project_root = str(PROJECT_ROOT)
@@ -173,12 +175,27 @@ def run_variant(
         raise ValueError("Unknown Spirit pilot strategy")
     if pilot_strategy != "context_l1" and pilot_seed is None:
         raise ValueError("Hybrid strategy requires the Spirit pilot")
+    if normalization_control is not None:
+        if any(x is not None for x in (revision, control_strategy, pilot_seed,
+                                      depth4_control, depth_control)) or force or run_lava:
+            raise ValueError("Normalization controls cannot be combined with another campaign, force or Lava")
+        from src.utils.normalization_controls import configure_normalization
+        seed, strategy, *normalization_depth = normalization_control
+        norm_depth = normalization_depth[0] if normalization_depth else 4
+        config = configure_normalization(config, seed, strategy, project_root,
+                                         smoke=smoke, resolve_source=False, depth=norm_depth)
+        variant_id = config["variant"]["id"]
     if depth4_control is not None:
+        if depth_control is not None:
+            raise ValueError("Specify only one depth control campaign")
+        depth_control = (4, *depth4_control)
+    if depth_control is not None:
         if (revision is not None or control_strategy is not None
                 or pilot_seed is not None or force or run_lava):
-            raise ValueError("N4 controls cannot be combined with another campaign, force or Lava")
-        from src.utils.depth4_controls import configure_depth4_control
-        config = configure_depth4_control(config, *depth4_control, smoke=smoke)
+            raise ValueError("Depth controls cannot be combined with another campaign, force or Lava")
+        from src.utils.depth4_controls import configure_depth_control
+        depth, seed, strategy = depth_control
+        config = configure_depth_control(config, seed, strategy, smoke=smoke, depth=depth)
         variant_id = config["variant"]["id"]
     if pilot_seed is not None:
         if revision is not None or control_strategy is not None or force or run_lava:
@@ -194,11 +211,19 @@ def run_variant(
         config = configure_revision(config, *revision, smoke=smoke, strategy=control_strategy)
         variant_id = config["variant"]["id"]
     if dry_run:
+        max_epoch = (0 if config.get('conversion', {}).get('mode') == 'posttraining'
+                     else config['training'].get('max_epoch'))
+        mode = config.get('conversion', {}).get('mode')
+        norm = ('fixed_affine' if mode == 'posttraining' else
+                'tdbn' if mode == 'finetune' else config['model'].get('norm'))
+        dependency = (config.get('conversion', {}).get('source_variant') or
+                      config.get('distillation', {}).get('teacher_variant'))
+        source_note = f" checkpoint={dependency}" if dependency else ""
         print(f"{dataset_name}/{variant_id}: N={config['model']['layers']} "
               f"seed={config['seed']} rho={config['model'].get('keep_ratio')} "
               f"batch={config['training']['batch_size']} source={source_variant} "
-              f"norm={config['model'].get('norm')} "
-              f"epochs={config['training'].get('max_epoch')} patience={config['training'].get('patience')} "
+              f"norm={norm}{source_note} "
+              f"epochs={max_epoch} patience={config['training'].get('patience')} "
               f"clip={config['training'].get('grad_clip')} lr={config['training'].get('lr')}")
         return
     # Hold ownership through status check, train, predict and registry update.
@@ -208,6 +233,10 @@ def run_variant(
             print(f"[skip] {dataset_name}/{variant_id} already completed")
             return
 
+        if normalization_control is not None:
+            from src.utils.normalization_controls import source_checkpoint
+            config['source_checkpoint'] = source_checkpoint(
+                PROJECT_ROOT, dataset_name, normalization_control[0], smoke, norm_depth)
         seed_everything(config.get("seed", 42))
         device = get_device(config.get("device", "auto"))
 
@@ -236,18 +265,22 @@ def run_variant(
                 ensure_embeddings(config, project_root, dataset_name)
 
             # Reject incompatible resume inputs before overwriting their manifest.
-            if (not force and not config.get("conversion", {}).get("enabled", False)
-                    and not config.get("distillation", {}).get("enabled", False)):
+            if not force and (config.get("source_checkpoint") or (
+                    not config.get("conversion", {}).get("enabled", False)
+                    and not config.get("distillation", {}).get("enabled", False))):
                 load_training_state(model_dir, config, project_root)
+            if config.get('source_checkpoint') and config.get('conversion', {}).get('enabled'):
+                from src.training.dependency import load_conversion_state
+                load_conversion_state(model_dir, config, project_root)
             save_manifest(config, project_root, model_dir)
 
             with profiler.track("training"):
                 if config.get("conversion", {}).get("enabled", False):
                     from src.training.train_convert import train_convert
-                    train_convert(config, project_root)
+                    train_convert(config, project_root, resume=not force)
                 elif config.get("distillation", {}).get("enabled", False):
                     from src.training.train_distill import train_distill
-                    train_distill(config, project_root)
+                    train_distill(config, project_root, resume=not force)
                 else:
                     from src.training.train import train
                     train(config, project_root, resume=not force)

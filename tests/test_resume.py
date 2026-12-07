@@ -126,6 +126,21 @@ class ResumeTests(unittest.TestCase):
                 with patch.object(training, 'create_model', create_model):
                     self.test_interrupted_epoch_matches_continuous_with_zero_and_two_workers()
 
+    def test_n6_all_backbones_resume_matches_continuous(self):
+        from src.models.factory import create_model
+        from src.utils.depth4_controls import configure_depth_control, control_source
+        from tests.test_depth4_controls import source_config
+
+        for strategy in ('none', 'random', 'layernorm'):
+            with self.subTest(strategy=strategy):
+                source = control_source('spirit', strategy, depth=6)
+                cfg = configure_depth_control(source_config('spirit', source), 42, strategy, depth=6)
+                self.config['model'] = dict(cfg['model'], embedding_dim=3, hidden=8, attn_heads=2)
+                self.config['training'] = dict(cfg['training'], max_epoch=3, max_batches=3,
+                                               batch_size=4)
+                with patch.object(training, 'create_model', create_model):
+                    self.test_interrupted_epoch_matches_continuous_with_zero_and_two_workers()
+
     def test_random_backbone_resume_matches_continuous(self):
         from src.models.factory import create_model
 

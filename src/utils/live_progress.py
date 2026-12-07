@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
-EPOCH = re.compile(r'Epoch\s+(\d+)/(\d+)\s*\|\s*loss=([^ |]+)\s*\|\s*best=([^ |]+)\s*\|\s*lr=([^ |]+)')
+EPOCH = re.compile(r'Epoch\s+(\d+)/(\d+)\s*\|\s*loss=([^ |]+)(?:\s+\([^)]*\))?\s*\|\s*best=([^ |]+)\s*\|\s*lr=([^ |]+)')
 
 
 def tail_text(path, limit=65536, offset=0):
@@ -39,6 +39,10 @@ def read_progress(path, *, offset=0, history_path=None):
             phase, progress = 'training', compact(line)
         elif re.search(r'Epoch\s+\d+/\d+\s*:', line):
             phase, progress = 'training', compact(line)
+        elif line.startswith('Calibrating:') or line.startswith('[Step 1] Calibrating'):
+            phase, progress = 'calibration', compact(line)
+        elif line.startswith(('[Convert]', '[Step 2]')):
+            phase, progress = 'conversion', compact(line)
         elif line.startswith('Scoring:'):
             phase, progress = 'prediction', compact(line)
         elif line.startswith('[Predict]'):
@@ -51,7 +55,8 @@ def read_progress(path, *, offset=0, history_path=None):
             phase, progress = 'preparing/resuming', compact(line)
         elif 'Traceback (most recent call last)' in line or line.startswith(('RuntimeError:', 'KeyboardInterrupt')):
             phase, progress = 'error/interrupted', compact(line)
-        elif 'completed!' in line or 'Training complete.' in line or '[Early stop]' in line:
+        elif ('completed!' in line or 'Training complete.' in line or '[Early stop]' in line
+              or line.startswith('[Done]') or 'Distillation training complete.' in line):
             phase, progress = 'finishing', compact(line)
     # A large batch-progress tail may no longer include the previous epoch line.
     if not summary and history_path is not None:

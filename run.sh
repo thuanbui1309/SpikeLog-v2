@@ -15,6 +15,22 @@ elif [[ "${1:-}" == "--monitor-runs" ]]; then
 elif [[ "${1:-}" == "--report-results" ]]; then
     runner="scripts/report_results.py"
     shift
+elif [[ "${1:-}" == "--additional108" ]]; then
+    runner="scripts/run_depth4_controls.py"
+    shift
+    set -- --campaign additional108 "$@"
+elif [[ "${1:-}" == "--additional72" ]]; then
+    runner="scripts/run_depth4_controls.py"
+    shift
+    set -- --campaign additional72 "$@"
+elif [[ "${1:-}" == "--normalization-controls" ]]; then
+    runner="scripts/run_depth4_controls.py"
+    shift
+    set -- --campaign normalization "$@"
+elif [[ "${1:-}" == "--depth6-controls" ]]; then
+    runner="scripts/run_depth4_controls.py"
+    shift
+    set -- --depth 6 "$@"
 elif [[ "${1:-}" == "--depth4-controls" ]]; then
     runner="scripts/run_depth4_controls.py"
     shift

@@ -8,6 +8,8 @@ student runs alone, keeping the architecture fully neuromorphic deployable.
 
 import os
 import logging
+import time
+from itertools import islice
 
 import torch
 import torch.nn as nn
@@ -20,12 +22,17 @@ from src.data.embedding import generate_event_vectors, load_event_vectors
 from src.data.dataset import PairwiseTrainDataset, collate_train
 from src.models.factory import create_model
 from src.utils.logger import TrainingLogger
-from src.utils.common import seed_everything, get_device, load_config
+from src.utils.common import seed_everything, get_device
+from src.training.dependency import load_source_config
+from src.training.checkpoint import (
+    CHECKPOINT_NAME, load_training_state, restore_training_state, save_training_state,
+    save_weights, training_identity,
+)
 
 log = logging.getLogger(__name__)
 
 
-def train_distill(config: dict, project_root: str):
+def train_distill(config: dict, project_root: str, resume: bool = True):
     """Distillation training pipeline: load frozen teacher, train student, save best checkpoint."""
     ds_cfg = config["dataset"]
     data_cfg = config["data"]
@@ -50,16 +57,16 @@ def train_distill(config: dict, project_root: str):
             f"Train {teacher_variant} on {dataset} first."
         )
 
-    teacher_variant_yaml = os.path.join(
-        project_root, "configs", "variants", f"{teacher_variant}.yaml"
-    )
-    teacher_config = load_config(
-        os.path.join(project_root, "configs", "base.yaml"),
-        teacher_variant_yaml,
-        os.path.join(project_root, "configs", "datasets", f"{dataset}.yaml"),
-    )
+    teacher_config = load_source_config(config, project_root, teacher_variant)
 
-    device = get_device()
+    campaign = "source_checkpoint" in config
+    device = get_device(config.get("device", "auto"))
+    if campaign and not resume:
+        checkpoint_path = os.path.join(model_dir, CHECKPOINT_NAME)
+        if os.path.exists(checkpoint_path):
+            os.unlink(checkpoint_path)
+    state = load_training_state(model_dir, config, project_root) if campaign and resume else None
+    identity = training_identity(config, project_root) if campaign else None
     teacher = create_model(teacher_config).to(device)
     teacher.load_state_dict(torch.load(teacher_path, map_location=device))
     teacher.eval()
@@ -81,18 +88,24 @@ def train_distill(config: dict, project_root: str):
         train_normal_file, train_anomaly_file, event_vectors, max_seq_len, min_seq_len
     )
 
+    if campaign and (not train_ds.normal_seqs or not train_ds.anomaly_seqs):
+        raise ValueError("Training requires nonempty normal and anomalous pools")
     batch_size = train_cfg.get("batch_size", 64)
     loader = DataLoader(
         train_ds,
         batch_size=batch_size,
         shuffle=True,
         collate_fn=collate_train,
-        num_workers=2,
+        num_workers=train_cfg.get("num_workers", 2),
         pin_memory=True,
         drop_last=True,
     )
+    if campaign and (not len(loader) or train_cfg.get("max_epoch", 1) < 1 or
+                     train_cfg.get("max_batches", 1) == 0):
+        raise ValueError("Training requires positive epoch and batch budgets")
 
-    seed_everything(train_cfg.get("seed", 42))
+    seed_everything(config.get("seed", train_cfg.get("seed", 42)) if campaign
+                        else train_cfg.get("seed", 42))
 
     student = create_model(config).to(device)
     lr = train_cfg.get("lr", 5e-4)
@@ -133,16 +146,33 @@ def train_distill(config: dict, project_root: str):
     # Freezing BN to running stats after warmup prevents BN stat drift/divergence.
     bn_freeze_epoch = train_cfg.get("bn_freeze_epoch", 0)  # 0 = never freeze
 
-    for epoch in range(1, max_epoch + 1):
+    start_epoch = 1
+    if state is not None:
+        restore_training_state(state, student, optimizer, scheduler, train_logger, best_path)
+        best_loss, epochs_no_improve = state["best_loss"], state["epochs_no_improve"]
+        start_epoch = state["epoch"] + 1
+        if state["complete"]:
+            print(f"[resume] Distillation already complete at epoch {state['epoch']}")
+            train_logger.save_charts()
+            return best_path
+
+    for epoch in range(start_epoch, max_epoch + 1):
         if bn_freeze_epoch > 0 and epoch == bn_freeze_epoch + 1:
             _freeze_bn(student)
             print(f"  [BN] Froze BatchNorm at epoch {epoch} (using running stats)")
 
+        started = time.perf_counter()
+        epoch_stats = {}
         loss_val, task_loss_val, distill_loss_val = _train_epoch_distill(
             student, teacher, loader, optimizer,
             task_criterion, distill_criterion, alpha,
-            grad_clip, device, epoch, max_epoch
+            grad_clip, device, epoch, max_epoch,
+            max_batches=train_cfg.get("max_batches"), stats=epoch_stats, strict=campaign,
         )
+
+        epoch_stats["epoch_seconds"] = time.perf_counter() - started
+        if campaign and not torch.isfinite(torch.tensor(loss_val)):
+            raise FloatingPointError("No finite distillation training batches")
 
         if torch.isnan(torch.tensor(loss_val)) or torch.isinf(torch.tensor(loss_val)):
             nan_count += 1
@@ -162,7 +192,7 @@ def train_distill(config: dict, project_root: str):
         marker = ""
         if loss_val < best_loss:
             best_loss = loss_val
-            torch.save(student.state_dict(), best_path)
+            save_weights(student.state_dict(), best_path)
             epochs_no_improve = 0
             marker = " ✓ saved"
         else:
@@ -170,6 +200,7 @@ def train_distill(config: dict, project_root: str):
 
         cur_lr = optimizer.param_groups[0]["lr"]
         train_logger.log_epoch(epoch, {
+            **epoch_stats,
             "train_loss": loss_val,
             "task_loss": task_loss_val,
             "distill_loss": distill_loss_val,
@@ -181,6 +212,10 @@ def train_distill(config: dict, project_root: str):
               f"best={best_loss:.4f} | lr={cur_lr:.1e}{marker}")
 
         scheduler.step(loss_val)
+        if campaign:
+            save_training_state(model_dir, identity, student, optimizer, scheduler, epoch,
+                                best_loss, epochs_no_improve, train_logger.history,
+                                epoch == max_epoch or epochs_no_improve >= patience)
 
         if epochs_no_improve >= patience:
             print(f"  [Early stop] no improvement for {patience} epochs")
@@ -205,6 +240,9 @@ def _train_epoch_distill(
     device: torch.device,
     epoch: int = 0,
     max_epoch: int = 0,
+    max_batches: int | None = None,
+    stats: dict | None = None,
+    strict: bool = False,
 ) -> tuple[float, float, float]:
     """One epoch of distillation; returns (total_loss, task_loss, distill_loss) averages."""
     student.train()
@@ -213,7 +251,10 @@ def _train_epoch_distill(
     total_distill = 0.0
     n_batches = 0
 
-    pbar = tqdm(loader, desc=f"  Epoch {epoch:3d}/{max_epoch}", leave=False,
+    stats = stats if stats is not None else {}
+    stats.update(optimizer_steps=0, nonfinite_loss_batches=0, nonfinite_gradient_batches=0)
+    batches = islice(loader, max_batches) if max_batches is not None else loader
+    pbar = tqdm(batches, desc=f"  Epoch {epoch:3d}/{max_epoch}", leave=False,
                 bar_format="{l_bar}{bar:30}{r_bar}")
 
     for x1, x2, y in pbar:
@@ -240,11 +281,20 @@ def _train_epoch_distill(
         loss = (1 - alpha) * task_loss + alpha * distill_loss
 
         if torch.isnan(loss) or torch.isinf(loss):
+            stats["nonfinite_loss_batches"] += 1
+            if strict:
+                raise FloatingPointError("Nonfinite training loss")
             continue
 
         loss.backward()
-        nn.utils.clip_grad_norm_(student.parameters(), grad_clip)
+        norm = nn.utils.clip_grad_norm_(student.parameters(), grad_clip)
+        if strict and not torch.isfinite(norm):
+            stats["nonfinite_gradient_batches"] += 1
+            raise FloatingPointError("Nonfinite training gradients")
         optimizer.step()
+        if strict and not torch.stack([torch.isfinite(p).all() for p in student.parameters()]).all():
+            raise FloatingPointError("Nonfinite training parameters")
+        stats["optimizer_steps"] += 1
 
         total_loss += loss.item()
         total_task += task_loss.item()

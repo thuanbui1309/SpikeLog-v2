@@ -61,9 +61,14 @@ def print_record(row):
         model = c.get('model', {})
         pruned = bool(model.get('prune_after_layers'))
         strategy = model.get('pruning_strategy', 'l1' if pruned else 'none')
-        print(f"  N={model.get('layers')} norm={model.get('norm')} pruning={strategy} "
+        mode = c.get('conversion', {}).get('mode')
+        norm = 'fixed_affine' if mode == 'posttraining' else 'tdbn' if mode == 'finetune' else model.get('norm')
+        print(f"  N={model.get('layers')} norm={norm} pruning={strategy} "
               f"KR={model.get('keep_ratio') if pruned else 1.0} seed={c.get('seed')} "
               f"batch={c.get('training', {}).get('batch_size')}")
+    if c.get('source_checkpoint'):
+        dep = c['source_checkpoint']
+        print(f"  source_checkpoint={dep['variant_id']} sha256={dep['sha256']}")
     print('  ' + ' '.join(f'{k}={number(m.get(k), 100)}%' for k in METRICS))
     print('  ' + ' '.join(f'{k}={m.get(k, "NA")}' for k in ('TP', 'FP', 'TN', 'FN', 'n_test', 'n_anomaly'))
           + f" threshold={number(m.get('threshold'))} protocol={m.get('threshold_protocol', 'not recorded')}")

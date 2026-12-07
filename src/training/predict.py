@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 def _load_converted_model(config, best_path, device, project_root):
     """Load a converted model: rebuild the source LayerNorm architecture, reapply
     the FixedAffineNorm/tdBN replacements, then load the saved weights."""
-    from src.utils.common import load_config
+    from src.training.dependency import load_source_config
     from src.models.conversion import (
         replace_layernorms_with_tdbn,
         replace_layernorms_with_fixed_affine,
@@ -37,15 +37,7 @@ def _load_converted_model(config, best_path, device, project_root):
     mode = convert_cfg["mode"]
     source_variant = convert_cfg["source_variant"]
 
-    source_variant_yaml = os.path.join(
-        project_root, "configs", "variants", f"{source_variant}.yaml"
-    )
-    ds_name = config["dataset"]["name"]
-    source_config = load_config(
-        os.path.join(project_root, "configs", "base.yaml"),
-        source_variant_yaml,
-        os.path.join(project_root, "configs", "datasets", f"{ds_name}.yaml"),
-    )
+    source_config = load_source_config(config, project_root, source_variant)
     model = create_model(source_config).to(device)
 
     # LayerNorm positions must be captured before replacement
