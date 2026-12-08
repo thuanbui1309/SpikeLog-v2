@@ -14,10 +14,10 @@ def campaign_plan(dataset=None, depth=4, campaign='controls'):
         return [(*job, depth) for job in control_plan(dataset, depth)]
     if campaign == 'normalization':
         return [(*job, depth) for job in normalization_plan(dataset) if depth != 2 or job[2] != 42]
-    if campaign == 'table5-60':
+    if campaign in ('table5-40', 'table5-60'):
         datasets = (dataset,) if dataset else N4_RATIOS
         return [job for ds in datasets for n in (4, 2)
-                for job in campaign_plan(ds, n, 'normalization')]
+                for job in campaign_plan(ds, n, 'normalization') if job[3] != 'distill']
     if campaign == 'table5':
         datasets = (dataset,) if dataset else N4_RATIOS
         return [(*job, n) for ds in datasets for n in (4, 6) for job in normalization_plan(ds)]

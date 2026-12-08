@@ -1,4 +1,4 @@
-"""N2 additions append to existing N4 work without duplicating completed runs."""
+"""The former 60-job command resumes 40 retained jobs without distillation."""
 import contextlib
 import io
 import json
@@ -45,13 +45,15 @@ def complete(root,job):
 class Table560Tests(unittest.TestCase):
     def test_matrix_and_old_ids(self):
         plan=campaign_plan(campaign='table5-60')
-        self.assertEqual(len(plan),60)
-        self.assertEqual([j for j in plan if j[4]==4],campaign_plan(campaign='normalization'))
+        self.assertEqual(len(plan),40)
+        self.assertEqual(plan,campaign_plan(campaign='table5-40'))
+        self.assertNotIn('distill',{j[3] for j in plan})
+        self.assertEqual([j for j in plan if j[4]==4],[j for j in campaign_plan(campaign='normalization') if j[3]!='distill'])
         n2=[j for j in plan if j[4]==2]
-        self.assertEqual(n2,campaign_plan(depth=2,campaign='normalization'))
-        self.assertEqual(len(n2),24)
+        self.assertEqual(n2,[j for j in campaign_plan(depth=2,campaign='normalization') if j[3]!='distill'])
+        self.assertEqual(len(n2),16)
         self.assertEqual({j[2] for j in n2},{1234,2026})
-        self.assertEqual([j[4] for j in plan[:15]],[4]*9+[2]*6)
+        self.assertEqual([j[4] for j in plan[:10]],[4]*6+[2]*4)
 
     def test_dispatch_and_resume_existing_n4(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -78,8 +80,8 @@ class Table560Tests(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 launcher.main()
                 launcher.main()
-            self.assertEqual(batches,[(1,1),(6,1)]*4)
-            self.assertIn('TOTAL completed=60/60',snapshot(root,campaign='table5-60'))
+            self.assertEqual(batches,[(1,1),(4,1)]*4)
+            self.assertIn('TOTAL completed=40/40',snapshot(root,campaign='table5-60'))
 
     def test_missing_n2_blocks_before_wait_or_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,7 +112,7 @@ class Table560Tests(unittest.TestCase):
                 self.assertIsNone(p.poll())
             stdout,stderr=p.communicate(timeout=20)
             self.assertEqual(p.returncode,0,stderr)
-            self.assertEqual(stdout.count('[skip]'),60)
+            self.assertEqual(stdout.count('[skip]'),40)
 
     def test_interrupt_waiter_leaves_existing_queue_lock_held(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -146,20 +148,24 @@ class Table560Tests(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 report.main()
             text=out.getvalue()
-            self.assertEqual(text.count("Normalization N2 new jobs: {'completed': 6}"),4)
-            self.assertEqual(text.count("Normalization N4 new jobs: {'completed': 9}"),4)
+            self.assertEqual(text.count("Normalization N2 new jobs: {'completed': 4}"),4)
+            self.assertEqual(text.count("Normalization N4 new jobs: {'completed': 6}"),4)
             self.assertEqual(text.count('Post-training conversion | 50.0000 / 70.0000 / 70.0000'),4)
             self.assertEqual(text.count('Direct BSPN (existing S2 N2) | 50.0000 / 50.0000 / 50.0000'),4)
             self.assertNotIn('TABLE 5 N6',text)
+            self.assertNotIn('BSPN + distillation',text)
+            self.assertNotIn('/abl_kd_bspn',text)
+            self.assertNotIn('_distill_seed',text)
             self.assertIn('historical, not newly verified',text)
 
     def test_cli_dry_and_depth_boundaries(self):
         command=[sys.executable,str(ROOT/'scripts/run_depth4_controls.py')]
-        for flags,count in [(['--campaign','table5-60'],60),
+        for flags,count in [(['--campaign','table5-60'],40),
+                            (['--campaign','table5-40'],40),
                             (['--campaign','normalization','--depth','2'],24)]:
             p=subprocess.run([*command,*flags,'--dry-run'],capture_output=True,text=True,check=True)
             self.assertEqual(len(p.stdout.splitlines()),count)
-            self.assertEqual(p.stdout.count('checkpoint=rev_ln_n2_seed'),24)
+            self.assertEqual(p.stdout.count('checkpoint=rev_ln_n2_seed'),16 if count==40 else 24)
         for flags in (['--campaign','controls','--depth','2'],
                       ['--campaign','table5-60','--depth','4'],
                       ['--campaign','normalization','--wait-for-current']):

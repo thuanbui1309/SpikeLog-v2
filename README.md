@@ -301,54 +301,54 @@ See [N6 runbook](docs/revision-runs.md#n6-controls-36-additional-runs).
 
 ---
 
-## Active campaign: Table 5 N4 plus N2 seeds 1234/2026 (60 jobs)
+## Active campaign: Table 5 without distillation (40 jobs)
 
-**36 existing N4 jobs + 24 additional N2 jobs**, no N6 and no new controls.
-N4 uses seeds42/1234/2026; N2 adds only seeds1234/2026 across all four datasets.
-The total contains 20 conversion/evaluation jobs, 20 fine-tunes (up to 30 epochs)
-and 20 student trainings (up to 80 epochs). All existing IDs and protocols remain
-unchanged; completed jobs skip and interrupted jobs resume.
+Compare post-training conversion, fine-tuned conversion and Direct BSPN.
+**24 N4 jobs +16 N2 jobs** remain: 20 conversion/evaluation jobs (no training)
+and 20 fine-tunes (up to 30 epochs). N4 uses seeds42/1234/2026; N2 adds only
+seeds1234/2026. Direct BSPN reuses S2 results. No new controls or N6 jobs.
 
-N2 sources must be completed matching S1 checkpoints
-`rev_ln_n2_seed1234_bs64` / `rev_ln_n2_seed2026_bs64` in each dataset. Config,
-data hashes and checkpoint hashes are validated; missing sources stop startup
-without training replacements. Source files on the server must pass preflight;
-local tests do not establish availability of those server artifacts.
+Distillation is excluded from the active queue and its three-row comparison.
+Its completed, failed and interrupted artifacts remain intact for historical
+inspection (`--report-results --scope all`). No retained run ID, training recipe,
+checkpoint selection or legacy test-label threshold protocol changes. Completed
+retained jobs skip; interrupted retained jobs resume. Of 20 omitted KD jobs
+(12 N4 +8 N2), only work not already completed saves further compute.
 
-**Leave the current N4 queue running.** In another terminal, after updating code:
+**Ctrl+C the old launcher and wait for its shell prompt before pulling this
+update.** Its in-memory job list/child indexes belong to the old 60-job plan.
+Then run:
 
 ```bash
-bash run.sh --table5-60 --check-sources
-bash run.sh --table5-60 --workers 1 --wait-for-current
+git pull --ff-only origin main
+bash run.sh --table5-40 --check-sources &&
+bash run.sh --table5-40 --workers 1
 ```
 
-The second command checks sources, then waits for the normalization campaign
-locks. It launches no GPU workers during the wait. When the existing queue exits,
-it rechecks sources, skips completed jobs and runs remaining jobs. If the old
-queue failed, its unfinished jobs are eligible for retry as well. Ctrl+C in this
-waiting terminal stops only the waiter; it does not signal the existing queue.
-Without `--wait-for-current`, overlapping queues fail immediately. No running
-process has its in-memory job list modified.
-
-Monitor all 60 jobs and export results:
+The old `--table5-60` command is now an alias for this reduced 40-job plan.
+Its monitor/report aliases also count only the retained jobs. The historical
+`--table5`, `--additional108` and `--normalization-controls` scopes are unchanged
+and still include distillation; do not use them to resume this active campaign.
 
 ```bash
-bash run.sh --monitor-runs --campaign table5-60
-bash run.sh --report-results --scope table5-60 \
+bash run.sh --monitor-runs --campaign table5-40
+bash run.sh --report-results --scope table5-40 \
   | tee "table5-n2-n4-$(date +%Y%m%d_%H%M%S).txt"
 ```
 
-Per dataset (Spirit → BGL → Thunderbird → HDFS), pending N4 jobs precede N2.
-The report shows N2 and N4 separately, with seed42/1234/2026 and sample SD. N2
-seed42 reuses the historical `abl_posttraining`, `abl_finetune_tdbn`, `abl_kd_bspn`
-result folders; its historical seed provenance is explicitly marked. Direct BSPN
-uses `s2_spikelog_bspn` (historical N2 seed42), `rev_bspn_n2_seed*_noprune_bs64`
-(N2 new seeds), and existing `ctrl_n4_s2_seed*_bs64`. These supporting rows are
-outside the 60-job denominator. Missing results stay NA; no metrics are invented.
+Each dataset has 10 jobs (6 N4 +4 N2). Order remains Spirit → BGL → Thunderbird
+→ HDFS; pending N4 jobs precede N2 within a dataset. The report shows N2 and N4
+separately, with seed42/1234/2026 and sample SD. N2 seed42 uses historical
+`abl_posttraining` and `abl_finetune_tdbn` result folders, with historical seed
+provenance marked. Direct BSPN uses `s2_spikelog_bspn` (historical N2 seed42),
+`rev_bspn_n2_seed*_noprune_bs64` (N2 new seeds), and `ctrl_n4_s2_seed*_bs64`.
+Supporting rows are outside the 40-job denominator. Missing results remain NA.
 
-Only the additional 24 jobs: `bash run.sh --normalization-controls --depth 2`.
-Report them with `--scope normalization2`, monitor with
-`--campaign normalization --depth 2`. The existing N4-only command is unchanged.
+Matching completed S1 checkpoints are still required: `rev_ln_n2_seed*_bs64`
+and `ctrl_n4_s1_seed*_bs64`. Preflight checks config, data and checkpoint hashes;
+it never trains missing sources. Server artifact availability must be checked
+on the server. The optional `--wait-for-current` remains available for already
+updated launchers; Ctrl+C while waiting does not signal another queue.
 
 ---
 

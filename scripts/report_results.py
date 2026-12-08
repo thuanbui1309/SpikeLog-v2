@@ -36,11 +36,12 @@ def normalization_result_id(dataset, seed, strategy, smoke, depth):
     return normalization_id(seed, strategy, smoke, depth)
 
 
-def normalization_summary(rows, dataset, smoke, depth=4):
+def normalization_summary(rows, dataset, smoke, depth=4, include_distill=True):
     groups = [(name, [normalization_result_id(dataset, seed, strategy, smoke, depth) for seed in (42, 1234, 2026)])
               for name, strategy in [('Post-training conversion', 'posttraining'),
                                      ('Fine-tuned conversion', 'finetune'),
-                                     ('BSPN + distillation', 'distill')]]
+                                     ('BSPN + distillation', 'distill')]
+              if include_distill or strategy != 'distill']
     groups.append((f'Direct BSPN (existing S2 N{depth})',
                    [normalization_result_id(dataset, seed, 'direct', smoke, depth) for seed in (42, 1234, 2026)]))
     print_summary(rows, f'TABLE 5 N{depth} {dataset}', groups)
@@ -65,14 +66,17 @@ def print_summary(rows, title, groups):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
-    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'normalization2'), default='all')
+    parser.add_argument('--scope', choices=('all', 'n4', 'n6', 'normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'table5-40', 'normalization2'), default='all')
     parser.add_argument('--smoke', action='store_true', help='Report smoke only, never mixed with full runs')
     parser.add_argument('--root', type=Path, default=ROOT, help='Read another checkout/results root')
     args = parser.parse_args()
+    if args.scope == 'table5-60':
+        args.scope = 'table5-40'
+    include_distill = args.scope != 'table5-40'
     root, warnings = args.root.resolve(), []
     depths = ((4, 6) if args.scope == 'all' else (6,) if args.scope in ('additional72', 'additional108')
-              else () if args.scope in ('normalization', 'normalization6', 'normalization2', 'table5', 'table5-60') else (int(args.scope[1:]),))
-    norm_depths = ((4, 2) if args.scope == 'table5-60' else (2,) if args.scope == 'normalization2' else
+              else () if args.scope in ('normalization', 'normalization6', 'normalization2', 'table5', 'table5-40') else (int(args.scope[1:]),))
+    norm_depths = ((4, 2) if args.scope == 'table5-40' else (2,) if args.scope == 'normalization2' else
                    (2, 4, 6) if args.scope == 'all' else
                    (4, 6) if args.scope in ('additional108', 'table5') else
                    (4,) if args.scope in ('normalization', 'additional72') else
@@ -81,6 +85,8 @@ def main():
     print('SMOKE ONLY - technical metrics' if args.smoke else 'FULL RUNS ONLY - smoke excluded')
     print('Legacy test-label threshold selection retained; exploratory results. Missing metrics = NA.')
     print('ACTIVE uses process lock. Old runners have no lock: interrupted/legacy active is ambiguous.')
+    if not include_distill:
+        print('Active scope: 40 conversion/fine-tune jobs; distillation artifacts retained outside this report.')
     print('Epoch log may lead committed checkpoint by one epoch; timing under concurrency is contended.')
     print('Profiling covers last invocation only; epoch-time sum excludes replayed work and prediction.')
     for ds in ([args.dataset] if args.dataset else N4_RATIOS):
@@ -91,13 +97,14 @@ def main():
         for norm_depth in norm_depths:
             plans[f'normalization{norm_depth}'] = {normalization_id(seed, strategy, args.smoke, norm_depth)
                                                   for _, _, seed, strategy in normalization_plan(ds)
-                                                  if norm_depth != 2 or seed != 42}
+                                                  if (norm_depth != 2 or seed != 42) and
+                                                  (include_distill or strategy != 'distill')}
         planned = set().union(*plans.values())
         supporting = {normalization_result_id(ds, seed, 'direct', args.smoke, n)
                       for n in norm_depths for seed in (42, 1234, 2026)}
         if 2 in norm_depths:
             supporting.update(normalization_result_id(ds, 42, strategy, args.smoke, 2)
-                              for strategy in NORMALIZATION_SOURCES)
+                              for strategy in NORMALIZATION_SOURCES if include_distill or strategy != 'distill')
             print(f'{ds}: N2 seed42 uses historical variant IDs; seed provenance is historical, not newly verified. Missing artifacts remain NA.')
         found = set(registry) | ({p.name for p in folder.iterdir() if p.is_dir()} if folder.exists() else set())
         hidden = sorted(vid for vid in found if is_obsolete(vid))
@@ -107,7 +114,7 @@ def main():
         if args.scope in ('n4', 'n6'):
             ids = {vid for vid in ids if vid.removeprefix('smoke_').startswith(
                 (f'ctrl_{args.scope}_', f'rev_{args.scope}_'))}
-        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'normalization2'):
+        elif args.scope in ('normalization', 'normalization6', 'additional72', 'additional108', 'table5', 'table5-60', 'table5-40', 'normalization2'):
             ids = {vid for vid in ids if vid in planned | supporting or (
                 args.scope in ('additional72', 'additional108') and vid.removeprefix('smoke_').startswith('rev_n6_'))}
         rows = [record(root, ds, vid, registry, warnings) for vid in sorted(ids | planned | supporting)]
@@ -120,7 +127,7 @@ def main():
         for depth in depths:
             control_summary(rows, ds, args.smoke, depth)
         for norm_depth in norm_depths:
-            normalization_summary(rows, ds, args.smoke, norm_depth)
+            normalization_summary(rows, ds, args.smoke, norm_depth, include_distill)
     if args.scope == 'all' and not args.smoke:
         path = root / 'reproduction/historical-seed42.json'
         snapshot = read_json(path, warnings)

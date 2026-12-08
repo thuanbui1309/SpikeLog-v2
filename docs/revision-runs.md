@@ -783,7 +783,7 @@ NOT RUN. Next action: publication when authorized, then server source preflight;
 resume the cancelled 108-job queue. Missing N6 sources remain a dependency,
 not authorization to add runs.
 
-## Active scope: N4 normalization plus two additional N2 seeds (60 jobs)
+## Previous scope: N4 normalization plus two additional N2 seeds (60 jobs)
 
 2026-12-07: user authorizes adding 24 Table 5 N2 jobs (seeds1234/2026 only)
 to the 36 N4 normalization jobs already running. No N6, controls, seed42 retraining,
@@ -817,3 +817,35 @@ resume. Alternatively, `--wait-for-current` can leave an old N4 queue running
 and wait for it to release its campaign lock. Server training remains user-run.
 Monitor/report scope is `table5-60`; N2-only scope is `normalization2`
 (monitor campaign normalization, depth2).
+
+
+## Active scope: Table 5 without distillation (40 jobs)
+
+2026-12-08: user narrows the N2/N4 campaign to post-training conversion,
+fine-tuned conversion and reused Direct BSPN only. Remove all 20 distillation
+jobs from the active plan: 12 N4 and 8 N2. Remaining: 24 N4 +16 N2 jobs,
+20 conversion/evaluation and 20 fine-tunes. Actual compute saved depends on
+which omitted jobs have not already completed. Preserve every existing artifact,
+including unfavorable distillation results, and all retained run IDs/configs.
+
+Canonical command is --table5-40. Existing --table5-60 launcher, monitor and
+report aliases now use the reduced plan, so they cannot redispatch omitted KD.
+Legacy normalization, Table5 N4/N6 and 108-job commands remain historical scopes;
+do not use them to resume the active experiment. Trainer/evaluation code is
+unchanged. Stop the old launcher with Ctrl+C and wait for its prompt BEFORE
+pulling: its in-memory list and child indexes were built for the old plan.
+After updating, restart --table5-40; completed retained jobs skip, interrupted
+retained jobs resume, interrupted distillation remains archived in place.
+Verification PASS: 42 targeted queue, alias, dependency, report and historical
+campaign regression tests. Two artifact/source tests rerun after lint cleanup.
+Canonical and old-alias shell dry-runs are byte-identical and emit exactly40jobs.
+Failed/unfinished KD no longer dispatches, blocks completion or contributes to
+monitor/report counts. Tests verify existing checkpoint/log/registry bytes are
+unchanged when all retained jobs are completed. Source requirements still apply
+to pending retained jobs. Independent review PASS; stop-before-pull instructions
+verified. Lint passes excluding existing I001 import-order warnings, shell syntax
+and diff checks PASS. No training/evaluation algorithms changed or GPU training
+launched. Evidence: /tmp/table5-40-tests.log,
+/tmp/table5-40-preservation-final.log, /tmp/table5-40-dry-run.log,
+/tmp/table5-40-alias-dry-run.log. Local implementation complete; publication is
+pending. User-run restart uses --table5-40 after stopping the old queue.

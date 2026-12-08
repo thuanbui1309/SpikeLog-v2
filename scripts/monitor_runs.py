@@ -24,6 +24,8 @@ def positive_seconds(value):
 
 
 def snapshot(root, dataset=None, smoke=False, depth=4, campaign="controls"):
+    if campaign == 'table5-60':
+        campaign = 'table5-40'
     label = f'N{depth}' if campaign == 'controls' else campaign.upper()
     lines = [f'{label} LIVE MONITOR  {datetime.now().astimezone().isoformat(timespec="seconds")}',
              'Read-only. Ctrl+C stops this monitor only. Batch ETA is for the current epoch/scoring.',
@@ -74,14 +76,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dataset', choices=tuple(N4_RATIOS))
     parser.add_argument('--depth', type=int, choices=(2, 4, 6))
-    parser.add_argument('--campaign', choices=('controls', 'normalization', 'additional72', 'additional108', 'table5', 'table5-60'), default='controls')
+    parser.add_argument('--campaign', choices=('controls', 'normalization', 'additional72', 'additional108', 'table5', 'table5-60', 'table5-40'), default='controls')
     parser.add_argument('--interval', type=positive_seconds, default=2)
     parser.add_argument('--once', action='store_true')
     parser.add_argument('--no-clear', action='store_true', help='Append snapshots instead of refreshing terminal')
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--root', type=Path, default=ROOT)
     args = parser.parse_args()
-    if args.campaign in ('table5', 'table5-60') and args.depth is not None:
+    # Old command now resumes the reduced plan; artifacts and run IDs stay intact.
+    if args.campaign == 'table5-60':
+        args.campaign = 'table5-40'
+    if args.campaign in ('table5', 'table5-60', 'table5-40') and args.depth is not None:
         parser.error('Combined Table 5 campaigns have fixed depths; omit --depth')
     if args.depth == 2 and args.campaign != 'normalization':
         parser.error('Depth 2 is only available for normalization')
